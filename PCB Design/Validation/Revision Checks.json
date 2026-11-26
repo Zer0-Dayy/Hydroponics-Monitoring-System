@@ -1,0 +1,28 @@
+{
+  "revision_in_kicad": "2.0",
+  "source_archive": "PCB-Design-Rev-1.9(1).zip",
+  "kicad_version": "10.0.8",
+  "board_footprints": 88,
+  "schematic_bom_references": 84,
+  "top_smt_placements": 61,
+  "schematic_erc": {
+    "error": 0,
+    "warning": 0
+  },
+  "board_drc": {
+    "error": 0,
+    "warning": 0
+  },
+  "schematic_board_parity": {
+    "error": 0,
+    "warning": 0
+  },
+  "drc_unconnected_items": 0,
+  "original_erc_drc_rules_retained": true,
+  "project_sha256": {
+    "PCB Design.kicad_pcb": "b781e3c295e3a17493e1275f5c6764dd065adb179fbefc63f79c5e65f742f32b",
+    "PCB Design.kicad_sch": "dc9862cf18c8e2bca7a409352926300db672b690502e77c7ba9b9148e941fda2",
+    "PCB Design.kicad_pro": "1c584f40cf46935e96a1be0d19b18b5ca1e7650698c0c8dcb42e8c5bdcd889ce",
+    "PCB Design.kicad_sym": "4d073a4866ec0d0d441b35d9cf01d0e53dc535467fa1444fdbd3402c3f0cd2e8"
+  }
+}

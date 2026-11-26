@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 0.8,
-          "height": 1.27,
-          "width": 2.54
+          "drill": 0.0,
+          "height": 1.0,
+          "width": 1.0
         },
         "silk_line_width": 0.1,
         "silk_text_italic": false,
@@ -62,18 +62,18 @@
           "hatch_thickness": 1.0,
           "min_clearance": 0.5,
           "min_island_area": 10.0,
-          "min_thickness": 0.25,
+          "min_thickness": 0.2,
           "pad_connection": 1,
           "remove_islands": 0,
-          "thermal_relief_gap": 0.5,
-          "thermal_relief_spoke_width": 0.5
+          "thermal_relief_gap": 0.25,
+          "thermal_relief_spoke_width": 0.75
         }
       },
       "diff_pair_dimensions": [
         {
-          "gap": 0.2,
-          "via_gap": 0.25,
-          "width": 0.25
+          "gap": 0.0,
+          "via_gap": 0.0,
+          "width": 0.0
         }
       ],
       "drc_exclusions": [],
@@ -214,12 +214,7 @@
       ],
       "track_widths": [
         0.0,
-        0.2,
-        0.25,
-        0.4,
-        0.6,
-        1.0,
-        1.5
+        0.5
       ],
       "tuning_pattern_settings": {
         "diff_pair_defaults": {
@@ -249,8 +244,8 @@
       },
       "via_dimensions": [
         {
-          "diameter": 0.8,
-          "drill": 0.3
+          "diameter": 0.0,
+          "drill": 0.0
         },
         {
           "diameter": 1.0,
@@ -266,7 +261,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": "1.8"
+      "sch_revision": "2.0"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -630,14 +625,80 @@
           "label": "Datasheet",
           "name": "Datasheet",
           "show": true
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Device",
+          "name": "Sim.Device",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Pins",
+          "name": "Sim.Pins",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Tolerance",
+          "name": "Tolerance",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Power",
+          "name": "Power",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Description",
+          "name": "Description",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "#",
+          "name": "${ITEM_NUMBER}",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Purchase URL",
+          "name": "Purchase URL",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Price TN",
+          "name": "Price TN",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Manufacturer Part Number",
+          "name": "Manufacturer Part Number",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Ref Inspire",
+          "name": "Ref Inspire",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "PRICE LCSC",
+          "name": "PRICE LCSC",
+          "show": false
         }
       ],
       "filter_string": "",
       "group_symbols": true,
       "include_excluded_from_bom": true,
-      "name": "Default Editing",
+      "name": "",
       "sort_asc": true,
-      "sort_field": "Référence"
+      "sort_field": "Reference"
     },
     "bus_aliases": {},
     "connection_grid_size": 50.0,
@@ -688,7 +749,7 @@
         "uuid": "c4632597-d72c-4cc7-89b9-dd331bc423ec"
       }
     ],
-    "used_designators": "#PWR1-33,#PWR35-36,#PWR40-53,C1-4,C7-24,D1-2,F1,H1-4,J1-10,J12-14,Q1-2,R1-19,SW1-2,U1",
+    "used_designators": "#PWR1-38,#PWR40-72,C1-4,C7-24,D1-2,F1,H1-4,J1-10,J12-14,Q1-2,R1-19,R28-31,SW1-2,U1",
     "variants": []
   },
   "sheets": [

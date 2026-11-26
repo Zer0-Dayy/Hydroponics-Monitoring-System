@@ -29,3 +29,7 @@ The KiCad libraries are compiled by the KiCad community - if you find an error i
 ## Revision 1.6 additions
 
 The Micro-B, resistor, LED and header footprints and the LED symbol use KiCad community library data. The ProjectPCB Micro-B copy has enlarged plated anchor lands, cropped edge silkscreen and standard SMT paste openings. The breakout carrier footprint adapts the five-position socket contact pattern and adds two non-plated mounting slots.
+
+## Manufacturer USB-C Footprint
+
+`USB-C Connector.pretty` contains the HC-TYPE-C-16P-01A land pattern adapted from the manufacturer-supplied KiCad board. Rev 1.9 shortens the two ground lands and removes the outline from front silkscreen. The project retains the existing `Library` nickname.

@@ -5,13 +5,13 @@
       "Application": "Pcbnew",
       "Version": "10.0.8"
     },
-    "CreationDate": "2026-11-21T11:08:43+01:00"
+    "CreationDate": "2026-11-26T21:09:58+01:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
       "Name": "PCB Design",
       "GUID": "50434220-4465-4736-9967-6e2e6b696361",
-      "Revision": "1.8"
+      "Revision": "2.0"
     },
     "Size": {
       "X": 165.55,
