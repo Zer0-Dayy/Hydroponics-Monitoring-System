@@ -1,12 +1,15 @@
-# Hydroponics Control desktop app
+# Hydroponics Control Desktop App
 
-A Windows and Linux app for live readings, controller setup, calibration,
-and local history. It uses Flet for the desktop interface and Bleak for
-[BLE contract v2](FirmwareContract.md). Use the integrated
-[ESP32-S3 firmware](../Firmware/README.md) for a real controller, or start
-with the simulator to explore the workflows.
+Hydroponics Control is a Windows and Linux desktop app for the ESP32-S3
+hydroponics controller. Use it to read live measurements, calibrate probes,
+review controller health, and export readings from local history.
 
-## Install and run
+Choose [demo mode](#walk-through-the-demo) to try these workflows in the
+simulator, or [connect to a controller](#connect-to-a-controller) running
+the [ESP32-S3 firmware](../Firmware/README.md). The desktop interface uses
+Flet, and the live connection uses Bleak and [BLE contract v2](FirmwareContract.md).
+
+## Install And Run
 
 Use **Python 3.11 or newer**. The first desktop launch may download the Flet
 viewer. For a live controller, use a computer with a BLE adapter. The demo
@@ -44,7 +47,7 @@ python3 -m venv .venv
 
 Remove `--demo` from the launch command for the live app.
 
-## Walk through the demo
+## Walk Through The Demo
 
 1. Open **Connection**, choose **Scan for controllers**, then choose **Connect**
    beside **Hydro-ESP1 (demo)**. The app opens **Dashboard**. Wait for telemetry
@@ -63,7 +66,7 @@ Remove `--demo` from the launch command for the live app.
 The simulator exercises transitions and alarms that are disabled by default
 in the hardware image. [Firmware power and safety policy](../Firmware/README.md#power-and-safety-policy)
 
-## Connect to a controller
+## Connect To A Controller
 
 1. Power the ESP32-S3 and launch the app without `--demo`. On **Connection**,
    choose **Scan for controllers** and connect to **Hydro-ESP1**. Firmware
@@ -91,7 +94,7 @@ commands, and it carries Wi-Fi credentials unencrypted. The app clears
 the password field when you send settings, and the controller stores the
 credentials in flash. [BLE link and Wi-Fi command details](FirmwareContract.md)
 
-## Calibrate a probe
+## Calibrate A Probe
 
 Start with a current BLE connection, an enabled sensor, and fresh readings.
 pH and TDS require external 5 V. For each reference, enter the measured or
@@ -110,7 +113,7 @@ captures. **Reset to factory default** restores the firmware's defaults.
 The **Dashboard** bands are indicative. Calibrated readings and physical
 references are the basis for deciding operating limits.
 
-## Review and export history
+## Review And Export History
 
 1. With the desktop app connected, wait for readings to arrive. Recording
    continues on every page while the BLE session is active.
@@ -141,7 +144,7 @@ range when comparing readings under a specific calibration.
 Close the app before copying the database. Older v1 readings remain in
 the original `Readings` table. The Metrics page uses v2 samples.
 
-## Package the app
+## Package The App
 
 Run the build script from `BluetoothControlApp/` on the target operating
 system. The scripts install `Requirements-build.txt` and bundle the
@@ -158,7 +161,7 @@ current Linux user. The Linux build uses its own `.venv-linux` environment.
 Build on the oldest Linux distribution you intend to support so the
 executable targets a compatible glibc version.
 
-## Develop and test
+## Develop And Test
 
 Run these commands from `BluetoothControlApp/` after setting up the virtual
 environment. The browser preview is for UI development. Use the desktop
