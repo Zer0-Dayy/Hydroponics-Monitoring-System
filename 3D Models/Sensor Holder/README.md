@@ -63,10 +63,10 @@ mounting features in the resulting toolpath.
 4. Fit the lid with the leads routed. Check for pinched wiring and make
    sure the calibration plug remains removable.
 
-![Open sensor housing with representative interface boards inside and probes on the external mounts](../../Documentation/Images/Sensor%20Holder%20Assembly.png)
+![Numbered CAD view identifying pH and TDS interface mounts, sensor compartments, and the DS18B20 and HC-SR04 holders](../../Documentation/Images/Sensor%20Holder%20Assembly.png)
 
-*Assembly illustration. Electronics bodies, placement, and wiring are
-representative and should be checked against the actual parts.*
+*Mounting reference from the case STLs and lid markings. Use the dry-fit
+steps above to verify module clearance and cable routing with your parts.*
 
 [Sensor measurements and power](../../README.md#measurements-and-power) ·
 [Probe calibration](../../BluetoothControlApp/Readme.md#calibrate-a-probe)

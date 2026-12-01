@@ -24,7 +24,8 @@ map. For the current code and bench procedures, see the
 
 ## Images
 
-The [Images folder](Images/) contains the Rev 2.0 PCB drawing exports, two
-views rendered from the enclosure STLs, and two assembly illustrations with
-the electronics in place. See the [3D Models guide](../3D%20Models/README.md)
-for the printable sources and fit instructions.
+The [Images folder](Images/) contains the Rev 2.0 KiCad drawing exports and
+four technical views based on the enclosure STLs. The controller fit
+drawing uses the Rev 2.0 PCB outline and component-side drawing. The
+sensor layout marks mounts and compartments from the case design.
+[PCB Design Guide](../PCB%20Design/README.md) · [3D Models And Fit Instructions](../3D%20Models/README.md)

@@ -5,10 +5,10 @@ reads seven sensor modules, controls a grow-lamp relay locally, and sends
 measurements to a Windows or Linux desktop app over Bluetooth Low Energy
 (BLE). The project includes a custom Rev 2.0 PCB and two printable enclosures.
 
-![Product render of the open controller enclosure with the Rev 2.0 PCB seated on its mounting posts](Documentation/Images/PCB%20Cover%20Assembly.png)
+![CAD fit drawing of the Rev 2.0 board in the lower shell, with callouts for USB-C data, 5 V input, and a mounting hole](Documentation/Images/PCB%20Cover%20Assembly.png)
 
-*Controller enclosure assembly illustration. The board profile and component
-positions follow the Rev 2.0 design. Component bodies are representative.*
+*The controller fit view aligns the Rev 2.0 KiCad component-side drawing
+with the lower shell's mounting posts.*
 
 ## Quick Start
 
@@ -88,10 +88,10 @@ files, and release checks. [PCB design guide](PCB%20Design/README.md)
 
 *Sensor housing rendered from the body, lid, inserts, and mount STLs.*
 
-![Product render of the open sensor housing with interface boards, routed leads, and probes on the exterior mounts](Documentation/Images/Sensor%20Holder%20Assembly.png)
+![Annotated CAD view showing the sensor housing standoffs, sensor compartments, cable plate, and probe holders](Documentation/Images/Sensor%20Holder%20Assembly.png)
 
-*Sensor housing assembly illustration. Module bodies, placement, and cable
-routing are representative. The case and mounts follow the uploaded STLs.*
+*The sensor mounting layout uses the molded features and lid markings to
+identify interface-board standoffs, sensor compartments, and probe mounts.*
 
 ## Repository Guide
 

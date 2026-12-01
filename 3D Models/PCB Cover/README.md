@@ -39,7 +39,7 @@ in CAD.
    [Rev 2.0 port map](../../PCB%20Design/Documentation/Port%20And%20LED%20Map.pdf)
    to verify each opening before connecting anything.
 
-![Open controller case with the PCB mounted in the lower shell and the upper cover set aside](../../Documentation/Images/PCB%20Cover%20Assembly.png)
+![CAD fit drawing showing the Rev 2.0 PCB layout seated in the lower shell, with J1 and J3 labeled](../../Documentation/Images/PCB%20Cover%20Assembly.png)
 
-*Assembly illustration using the Rev 2.0 board profile and placement data.
-Component bodies are representative.*
+*Fit drawing based on the lower shell STL, the Rev 2.0 board outline, and
+the KiCad component-side drawing.*
