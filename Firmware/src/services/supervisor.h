@@ -23,6 +23,7 @@
 
 #include "app_config.h"
 #include "diagnostics/cpu_load.h"
+#include "domain/types.h"
 
 #define SUPERVISOR_STATUS_EVERY_S 5
 #define SUPERVISOR_MEMORY_EVERY_S 10
@@ -50,7 +51,7 @@
 #define SUPERVISOR_NVS_EVERY_S 60
 
 typedef struct SupervisorDiagnostics {
-  bool cpuValid;                  // false until two CPU samples exist (about 2 s after boot)
+  MonoMs cpuSampleMs;
   bool memoryValid;               // false until the first 10 s memory check
   CpuLoad cpu[CPU_LOAD_CORES];
   uint32_t cpuMhz;

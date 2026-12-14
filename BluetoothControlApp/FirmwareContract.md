@@ -216,7 +216,7 @@ Alarm events come from a 64-entry journal. They are sent on the Result character
 | Field | Meaning |
 | --- | --- |
 | `reset_reason` | Cause of the last reset: `POWERON`, `SW`, `PANIC`, `INT_WDT`, `TASK_WDT`, `WDT`, `BROWNOUT`, `DEEPSLEEP`, `EXT`, `SDIO` or `UNKNOWN`. |
-| `cpu` | Per core (index = core): load % over the last second, and the highest load in the last 60 s. `null` for about 2 s after boot. Measured from the time each core's idle task spends halted (WAITI), because FreeRTOS run-time stats are off in the Arduino build. Interrupt time counts as busy. |
+| `cpu` | One entry per core in core order. `load` is the percentage of the last sample interval (about 1 s) scheduled outside the idle task. `peak` is the highest sample in the last 60 s. Interrupts are attributed to the task they interrupt. A missing baseline or a sample older than 2 s returns `null`. |
 | `heap` | Internal RAM in bytes: total, free now, lowest free since boot, largest free block. `null` until the first 10 s memory check. |
 | `psram` | External PSRAM in bytes; `0` / `0` without PSRAM. |
 | `flash` | Running app partition size in bytes; NVS entries used / total (32 B each), read every 60 s. |

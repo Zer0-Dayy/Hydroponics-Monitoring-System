@@ -1,84 +1,115 @@
 #include "diagnostics/cpu_load.h"
 
-#include <esp32-hal-cpu.h>
-#include <esp_freertos_hooks.h>
+#include <esp_attr.h>
 #include <esp_timer.h>
-#include <hal/cpu_hal.h>
-#include <string.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
-// Cycles each core spent halted in its idle hook. Written only by that core's
-// idle task; an aligned 32-bit read is atomic, and unsigned deltas make the
-// wrap (about 17.9 s at 240 MHz) harmless while samples come every second.
-static volatile uint32_t s_idleCycles[CPU_LOAD_CORES];
+_Static_assert(portNUM_PROCESSORS == CPU_LOAD_CORES, "CPU diagnostics require two cores");
 
-static uint32_t s_lastCycles[CPU_LOAD_CORES];
-static int64_t s_lastUs = 0;
-static uint32_t s_cyclesPerUs = 240;
-static uint8_t s_history[CPU_LOAD_CORES][CPU_LOAD_PEAK_WINDOW_S];
-static uint8_t s_historyNext = 0;
-static uint8_t s_historyCount = 0;
+#define MIN_SAMPLE_US INT64_C(500000)
+#define MAX_SAMPLE_US (CPU_LOAD_STALE_MS * INT64_C(1000))
+#define PEAK_WINDOW_MS 60000u
+#define PEAK_SAMPLES (PEAK_WINDOW_MS / (MIN_SAMPLE_US / 1000))
 
-static inline void haltCounted(int core) {
-  const uint32_t start = cpu_hal_get_cycle_count();
-  cpu_hal_waiti();  // returns on the next interrupt (tick or device)
-  s_idleCycles[core] += cpu_hal_get_cycle_count() - start;
+typedef struct CoreIdleTime {
+  int64_t sinceUs;
+  int64_t totalUs;
+  bool idle;
+} CoreIdleTime;
+
+typedef struct CpuSample {
+  uint32_t timeMs;
+  uint8_t load[CPU_LOAD_CORES];
+} CpuSample;
+
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static TaskHandle_t s_idleTasks[CPU_LOAD_CORES];
+static CoreIdleTime s_cores[CPU_LOAD_CORES];
+static int64_t s_lastUs;
+static int64_t s_lastIdleUs[CPU_LOAD_CORES];
+static CpuSample s_history[PEAK_SAMPLES];
+static unsigned s_historyNext;
+static unsigned s_historyCount;
+
+void __real_vTaskSwitchContext(void);
+
+// The prebuilt scheduler calls this through --wrap, including from IRAM interrupt paths.
+void IRAM_ATTR __wrap_vTaskSwitchContext(void) {
+  __real_vTaskSwitchContext();
+
+  const unsigned core = xPortGetCoreID();
+  const TaskHandle_t idle = __atomic_load_n(&s_idleTasks[core], __ATOMIC_ACQUIRE);
+  if (!idle) return;
+
+  CoreIdleTime* time = &s_cores[core];
+  const bool isIdle = xTaskGetCurrentTaskHandleForCPU(core) == idle;
+  if (time->sinceUs && time->idle == isIdle) return;
+
+  portENTER_CRITICAL(&s_lock);
+  const int64_t now = esp_timer_get_time();
+  if (time->idle) time->totalUs += now - time->sinceUs;
+  time->sinceUs = now;
+  time->idle = isIdle;
+  portEXIT_CRITICAL(&s_lock);
 }
 
-// false: IDF then skips its own WAITI, so the core halts once per pass, here.
-static bool idleHookCore0(void) {
-  haltCounted(0);
-  return false;
+void cpuLoadInit(void) {
+  for (unsigned core = 0; core < CPU_LOAD_CORES; ++core) {
+    __atomic_store_n(&s_idleTasks[core], xTaskGetIdleTaskHandleForCPU(core), __ATOMIC_RELEASE);
+  }
 }
 
-static bool idleHookCore1(void) {
-  haltCounted(1);
-  return false;
-}
-
-uint8_t cpuLoadPercent(uint32_t idleUs, uint32_t elapsedUs) {
-  if (elapsedUs == 0) return 0;
-  if (idleUs >= elapsedUs) return 0;
-  const uint32_t busy = elapsedUs - idleUs;
-  return (uint8_t)(((uint64_t)busy * 100u + elapsedUs / 2) / elapsedUs);
-}
-
-bool cpuLoadInit(void) {
-  // Constant: dynamic frequency scaling is off (CONFIG_PM_ENABLE not set).
-  const uint32_t mhz = getCpuFrequencyMhz();
-  if (mhz > 0) s_cyclesPerUs = mhz;
-  memset(s_history, 0, sizeof(s_history));
-  const bool ok0 = esp_register_freertos_idle_hook_for_cpu(idleHookCore0, 0) == ESP_OK;
-  const bool ok1 = esp_register_freertos_idle_hook_for_cpu(idleHookCore1, 1) == ESP_OK;
-  return ok0 && ok1;
+static uint8_t loadPercent(int64_t idleUs, int64_t elapsedUs) {
+  const int64_t busyUs = elapsedUs - idleUs;
+  return (uint8_t)((busyUs * 100 + elapsedUs / 2) / elapsedUs);
 }
 
 bool cpuLoadSample(CpuLoad out[CPU_LOAD_CORES]) {
+  int64_t idleUs[CPU_LOAD_CORES];
+  portENTER_CRITICAL(&s_lock);
   const int64_t now = esp_timer_get_time();
-  uint32_t cycles[CPU_LOAD_CORES];
-  for (int c = 0; c < CPU_LOAD_CORES; ++c) cycles[c] = s_idleCycles[c];
-  const bool first = s_lastUs == 0;
-  const int64_t elapsed = now - s_lastUs;
-  s_lastUs = now;
-  uint32_t idle[CPU_LOAD_CORES];
-  for (int c = 0; c < CPU_LOAD_CORES; ++c) {
-    idle[c] = (cycles[c] - s_lastCycles[c]) / s_cyclesPerUs;
-    s_lastCycles[c] = cycles[c];
-  }
-  if (first || elapsed <= 0 || elapsed > 15 * 1000 * 1000) return false;  // no baseline, or a wrapped counter
-
-  for (int c = 0; c < CPU_LOAD_CORES; ++c) {
-    s_history[c][s_historyNext] = cpuLoadPercent(idle[c], (uint32_t)elapsed);
-  }
-  s_historyNext = (uint8_t)((s_historyNext + 1) % CPU_LOAD_PEAK_WINDOW_S);
-  if (s_historyCount < CPU_LOAD_PEAK_WINDOW_S) ++s_historyCount;
-  const uint8_t latest = (uint8_t)((s_historyNext + CPU_LOAD_PEAK_WINDOW_S - 1) % CPU_LOAD_PEAK_WINDOW_S);
-  for (int c = 0; c < CPU_LOAD_CORES; ++c) {
-    uint8_t peak = 0;
-    for (uint8_t i = 0; i < s_historyCount; ++i) {
-      if (s_history[c][i] > peak) peak = s_history[c][i];
+  for (unsigned core = 0; core < CPU_LOAD_CORES; ++core) {
+    const CoreIdleTime* time = &s_cores[core];
+    if (!time->sinceUs) {
+      portEXIT_CRITICAL(&s_lock);
+      return false;
     }
-    out[c].loadPct = s_history[c][latest];
-    out[c].peakPct = peak;
+    idleUs[core] = time->totalUs + (time->idle ? now - time->sinceUs : 0);
+  }
+  portEXIT_CRITICAL(&s_lock);
+
+  const int64_t elapsed = now - s_lastUs;
+  if (s_lastUs && elapsed >= 0 && elapsed < MIN_SAMPLE_US) return false;
+  const bool valid = s_lastUs && elapsed >= MIN_SAMPLE_US && elapsed <= MAX_SAMPLE_US;
+
+  CpuSample* sample = &s_history[s_historyNext];
+  for (unsigned core = 0; core < CPU_LOAD_CORES; ++core) {
+    if (valid) sample->load[core] = loadPercent(idleUs[core] - s_lastIdleUs[core], elapsed);
+    s_lastIdleUs[core] = idleUs[core];
+  }
+  s_lastUs = now;
+  if (!valid) {
+    if (elapsed < 0 || elapsed >= PEAK_WINDOW_MS * INT64_C(1000)) {
+      s_historyCount = 0;
+      s_historyNext = 0;
+    }
+    return false;
+  }
+
+  sample->timeMs = (uint32_t)(now / 1000);
+  s_historyNext = (s_historyNext + 1) % PEAK_SAMPLES;
+  if (s_historyCount < PEAK_SAMPLES) ++s_historyCount;
+  for (unsigned core = 0; core < CPU_LOAD_CORES; ++core) {
+    const uint8_t latest = sample->load[core];
+    uint8_t peak = latest;
+    for (unsigned i = 0; i < s_historyCount; ++i) {
+      const CpuSample* past = &s_history[i];
+      if (sample->timeMs - past->timeMs < PEAK_WINDOW_MS && past->load[core] > peak) {
+        peak = past->load[core];
+      }
+    }
+    out[core] = (CpuLoad){.loadPct = latest, .peakPct = peak};
   }
   return true;
 }

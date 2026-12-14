@@ -200,9 +200,10 @@ static void checkMemory(bool report) {
 static void sampleCpu(void) {
   CpuLoad load[CPU_LOAD_CORES];
   if (!cpuLoadSample(load)) return;
+  const MonoMs sampled = monoNowMs();
   taskENTER_CRITICAL(&s_diagLock);
   memcpy(s_diag.cpu, load, sizeof(load));
-  s_diag.cpuValid = true;
+  s_diag.cpuSampleMs = sampled;
   taskEXIT_CRITICAL(&s_diagLock);
 }
 
@@ -291,8 +292,7 @@ static void printStatus(MonoMs now) {
 static void supervisorTask(void* arg) {
   (void)arg;
   logPrintf(LOG_LEVEL_INFO, "reset reason: %s", s_diag.resetReason);
-  if (!cpuLoadInit()) logPrintf(LOG_LEVEL_WARN, "sup: CPU load idle hooks not registered");
-  sampleCpu();  // baseline
+  cpuLoadInit();
   sampleNvs();
   readCounters(&s_prev);
   TickType_t last = xTaskGetTickCount();

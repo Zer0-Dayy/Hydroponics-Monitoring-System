@@ -274,7 +274,7 @@ static void handleDiagnostics(const Command* cmd, uint32_t generation) {
   v->uptimeMs = monoNowMs();
   v->resetReason = s_diag.resetReason;
   v->cpuMhz = s_diag.cpuMhz;
-  v->cpuValid = s_diag.cpuValid;
+  v->cpuValid = s_diag.cpuSampleMs != 0 && v->uptimeMs - s_diag.cpuSampleMs <= CPU_LOAD_STALE_MS;
   for (uint8_t c = 0; c < DIAG_CORES && c < CPU_LOAD_CORES; ++c) {
     v->cpuLoad[c] = s_diag.cpu[c].loadPct;
     v->cpuPeak[c] = s_diag.cpu[c].peakPct;
