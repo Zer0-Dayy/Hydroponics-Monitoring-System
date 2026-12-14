@@ -1,10 +1,4 @@
-"""Display scales and indicative target bands per metric.
-
-The bands show the interface working; they are not crop-specific growing
-advice and must be set for the real crop and calibrated sensors. A band only
-applies when the reading's unit matches. The light level is mV until it is
-calibrated on the device, then lux (target_for picks the matching scale).
-"""
+"""Display scales and indicative ranges by metric and unit."""
 
 from dataclasses import dataclass
 

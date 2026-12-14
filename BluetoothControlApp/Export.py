@@ -1,9 +1,4 @@
-"""CSV and JSON export of recorded samples (Metrics page).
-
-Rows are streamed from the store, so large histories never sit in memory.
-Timestamps are ISO 8601 UTC. Values are empty (CSV) or null (JSON) when the
-controller reported no usable value; the health column says why.
-"""
+"""Stream local readings to CSV and JSON using UTC timestamps."""
 
 import csv
 import json

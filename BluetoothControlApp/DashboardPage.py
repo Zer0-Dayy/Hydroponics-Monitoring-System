@@ -1,4 +1,4 @@
-"""Dashboard: live metric cards, lamp and alarm status, link summary, controller hardware."""
+"""Live metrics, alarms and controller diagnostics."""
 
 import time
 
@@ -12,7 +12,6 @@ from Store import now_ms
 
 SPARK_WINDOW_MS = 10 * 60 * 1000
 CORE_ROLES = ("Core 0 · radios, settings", "Core 1 · Safety, acquisition")
-# Firmware reset_reason (supervisor.c resetReasonName) -> plain words, colour.
 RESET_REASONS = {
     "POWERON": ("Power on or reset button", Theme.GOOD),
     "EXT": ("Reset pin", Theme.GOOD),
@@ -115,7 +114,6 @@ class HardwarePanel:
         if not d:
             self.uptime.value, self.reset_text.value, self.reset_dot.color = "—", "—", Theme.MUTED
             return
-        # Count on from the last report so the figure moves between polls.
         live = d["uptime_ms"] + (time.monotonic() - session.diagnostics_at) * 1000 if session.connected else \
             d["uptime_ms"]
         self.uptime.value = _duration(live)
@@ -198,12 +196,10 @@ class MetricCard:
             health, value, unit = "NO_DATA", None, ""
         else:
             health, value, unit = reading["health"], reading["value"], reading["unit"]
-            # Age it here too: the last frame's value must not stay "Live" once frames stop.
             health = live_health(self.info.key, health, age_s)
             if health == "STALE":
                 value = None
         target = target_for(self.info.key, unit)
-        # No label for normal operation (Live): only states that need attention, Uncalibrated included.
         self.health.content = None if health in Theme.QUIET_HEALTH else Theme.health_chip(health)
         self.value.value = format_value(self.info.key, value)
         self.unit.value = unit_label(unit) if value is not None else ""
@@ -306,7 +302,7 @@ class DashboardPage:
         self.power_value.value = {"normal": "Normal", "low_power": "Low power", "degraded": "Degraded",
                                   "unknown": "Not reported"}.get(s.power_mode, "Switching…")
         self.power_value.color = color
-        self.power_detail.value = ("External 5 V off: pH, TDS, level and Wi-Fi paused"
+        self.power_detail.value = ("External 5 V lost. Check sensor and Wi-Fi status."
                                    if s.power_mode in ("low_power", "transition_to_low") else label)
         relay = safety.get("relay")
         self.lamp_value.value = "On" if relay else "Off"

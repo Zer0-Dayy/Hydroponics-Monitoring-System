@@ -1,9 +1,4 @@
-"""Shared look: theme colours, cards, chips and health styling.
-
-Surfaces and text use the Material colour roles, so light and dark themes both
-work. Status colours are fixed hues shown on a tinted background of the same
-hue, which reads in either theme.
-"""
+"""Shared Flet styles and controls."""
 
 import flet as ft
 
@@ -20,7 +15,6 @@ CARD_BG = ft.Colors.SURFACE_CONTAINER_LOW
 PAGE_BG = ft.Colors.SURFACE
 OUTLINE = ft.Colors.OUTLINE_VARIANT
 
-# health -> (label, colour)
 HEALTH_STYLE = {
     "OK": ("Live", GOOD),
     "UNCALIBRATED": ("Uncalibrated", WARN),
@@ -35,10 +29,8 @@ HEALTH_STYLE = {
     "NO_DATA": ("No data", NEUTRAL),
 }
 BAND_COLOR = {"Low": WARN, "Normal": GOOD, "High": BAD}
-# Health chips hidden on the Dashboard cards: normal operation needs no label.
-QUIET_HEALTH = {"OK"}  # UNCALIBRATED is shown: its numbers are not trustworthy units
+QUIET_HEALTH = {"OK"}
 
-# power mode (State "mode", WP9) -> (label, colour, icon)
 POWER_STYLE = {
     "normal": ("Normal power", GOOD, ft.Icons.POWER_ROUNDED),
     "transition_to_low": ("Switching to low power…", INFO, ft.Icons.SYNC_ROUNDED),

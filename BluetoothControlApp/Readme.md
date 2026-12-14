@@ -70,7 +70,7 @@ in the hardware image. [Firmware power and safety policy](../Firmware/README.md#
 
 1. Power the ESP32-S3 and launch the app without `--demo`. On **Connection**,
    choose **Scan for controllers** and connect to **Hydro-ESP1**. Firmware
-   0.11.0 uses an open BLE link. The app clears an older OS bond if one
+   0.11.0 and later use an open BLE link. The app clears an older OS bond if one
    remains from a paired firmware version.
 2. Read **Dashboard** first. Check the power mode and the age and health of
    each reading. The controller hardware panel polls about every 10 s while
@@ -93,6 +93,24 @@ commands. The open link lets nearby devices read telemetry or send
 commands, and it carries Wi-Fi credentials unencrypted. The app clears
 the password field when you send settings, and the controller stores the
 credentials in flash. [BLE link and Wi-Fi command details](FirmwareContract.md)
+
+## Publish Readings To MQTT
+
+The [bundled firmware](../Firmware/README.md) is 0.11.0. The **Server (MQTT)**
+controls appear when the controller reports MQTT support, starting with
+[firmware 0.12.0](https://github.com/Yassine511/Hydroponics-Monitoring-System-Firmware).
+You can also try them in demo mode without a real broker.
+
+On **Wi-Fi**, enter the broker address and select **Save server**. The
+default port is `1883` and the topic prefix is `incoming/data`. Leave the
+device name blank to use the controller's MAC-based ID. Look for **Publishing**
+and a rising message count. **Stop publishing** clears the broker and keeps
+the Wi-Fi settings.
+
+The ESP32 publishes usable readings every 10 seconds. Use a trusted network
+because the broker connection has no encryption or login. The desktop app
+continues to record over Bluetooth regardless of broker status.
+[MQTT fields and topics](FirmwareContract.md#mqtt-publishing)
 
 ## Calibrate A Probe
 
@@ -201,7 +219,7 @@ history deduplication, and exports. A real BLE check needs a live board.
 | What you see | What to check |
 | --- | --- |
 | Scan returns no controller | Check that Bluetooth is enabled, the firmware is advertising, and another computer has released the BLE connection. Run `tools/ble_scan.py` with the app's Python environment to see whether the adapter discovers other devices. |
-| The OS asks for pairing, or the controller asks for an authenticated link | Check the flashed firmware version and use the matching 0.11.0 image. |
+| The OS asks for pairing, or the controller asks for an authenticated link | Check the flashed firmware version and use firmware 0.11.0 or later. |
 | The app reconnects or State becomes stale | Bring the two devices closer together. The launch option `--log link.log` captures the link and reconnect decisions. |
 | External 5 V is lost | Check the controller's power mode and supply before using pH, TDS, or distance readings. The default firmware reports the loss while leaving acquisition enabled. [Firmware power policy](../Firmware/README.md#power-and-safety-policy) |
 | TDS calibration is blocked | Check that the DS18B20 is enabled and supplying fresh water temperature, then capture in the reference solution again. |

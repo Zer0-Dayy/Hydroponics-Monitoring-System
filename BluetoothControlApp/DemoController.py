@@ -1,13 +1,4 @@
-"""Simulated contract-v2 controller for UI work without ESP32 hardware (--demo).
-
-It behaves like the firmware where the UI depends on it: 1 s samples sent in
-3 s telemetry frames, state every 2 s, per-metric health (SGP30 warm-up, pH in
-pH units but UNCALIBRATED on the nominal fit, light in mV until a lux fit),
-sensor enable/disable, a latching over-temperature rule with events, Wi-Fi
-provisioning, on-device calibration (capture / fit / reset), the WP9 power
-modes and plausible hardware diagnostics (CPU load, heap, stacks). Demo switches move Bluetooth out of range, take Wi-Fi down or pull the
-external 5 V (low-power mode).
-"""
+"""In-process BLE controller simulator."""
 
 import asyncio
 import random
@@ -15,11 +6,12 @@ import time
 
 from Catalog import BY_SENSOR, SENSORS
 from Links import Link, Target
-from Protocol import CALIBRATABLE, VERSION
+from Protocol import CALIBRATABLE, MQTT_DEFAULT_PORT, MQTT_DEFAULT_PREFIX, VERSION, validate_mqtt
 
 DEMO_NODE = "Hydro-ESP1 (demo)"
 DEMO_ADDRESS = "DE:MO:00:00:00:01"
-# Raw inputs the firmware's fits use: pH module mV, TDS nominal ppm, light pin mV.
+MQTT_PERIOD_MS = 10_000
+DEMO_DEVICE = "hydro-000001"
 RAW_BASES = {"ph": (2650.0, 4.0), "tds": (700.0, 6.0), "light": (900.0, 30.0)}
 NOMINAL_PH = (-0.0057, 7.0 + 0.0057 * 2758.0)  # slope, offset (policy_config.h)
 FIVE_VOLT = {"hcsr04", "ph", "tds"}
@@ -36,7 +28,8 @@ SENSOR_OF = {metric: sensor.key for sensor in SENSORS for metric in sensor.metri
 # Firmware task table (include/app_config.h): name, core, stack bytes, typical free minimum.
 DEMO_TASKS = (("Safety", 1, 3072, 1180), ("PowerCoord", 0, 4096, 2210), ("AcqNormal", 1, 4096, 1460),
               ("AcqLowPower", 0, 4096, 2650), ("WifiMqtt", 0, 6144, 2900), ("BleTransport", 0, 6144, 2480),
-              ("Configuration", 0, 4096, 1920), ("Supervisor", 0, 3072, 1010), ("SerialLogger", 1, 2048, 760))
+              ("Configuration", 0, 4096, 1920), ("Supervisor", 0, 3072, 1010), ("SerialLogger", 1, 2048, 760),
+              ("StatusLed", 0, 2048, 1040))
 OVERHEAT_RULE = 0
 
 
@@ -49,6 +42,9 @@ class DemoController:
         self.wifi_ssid = ""
         self.wifi_state = "unconfigured"
         self.wifi_outage = False
+        self.mqtt = {}
+        self.mqtt_sent = 0
+        self.next_publish_ms = 0
         self.ble_in_range = True
         self.external_power = True
         self.mode = "normal"
@@ -65,8 +61,6 @@ class DemoController:
         self.links: set["DemoLink"] = set()
         self.task: asyncio.Task | None = None
 
-    # ------------------------------------------------------------ clock
-
     def now_ms(self) -> int:
         return int((time.monotonic() - self.started) * 1000)
 
@@ -78,6 +72,7 @@ class DemoController:
         tick = 0
         while self.links:
             self._sample()
+            self._publish_mqtt()
             if tick % 2 == 0:
                 self._broadcast(self.state())
             if tick % 3 == 0:
@@ -88,8 +83,6 @@ class DemoController:
     def _broadcast(self, message: dict) -> None:
         for link in list(self.links):
             link.deliver(message)
-
-    # ------------------------------------------------------------ simulation
 
     @staticmethod
     def _default_calibration() -> dict:
@@ -106,7 +99,7 @@ class DemoController:
             r = self.readings[metric]
             sensor = SENSOR_OF[metric]
             if sensor not in self.enabled:
-                continue  # not scheduled: the last reading ages
+                continue
             r["unit"] = unit
             if sensor in FIVE_VOLT and (low_power or not self.external_power):
                 r.update(health="UNPOWERED", value=None)
@@ -155,8 +148,6 @@ class DemoController:
                          "level": "CRITICAL", "kind": kind, "age_ms": 40, "gap": False})
         self._broadcast(self.state())
 
-    # ------------------------------------------------------------ frames
-
     def state(self) -> dict:
         light = self.raw["light"]
         interlock = bool(self.active | self.latched)
@@ -168,9 +159,10 @@ class DemoController:
         if self.wifi_state == "connected" and self.mode == "normal":
             wifi.update(ip="192.168.1.42", rssi=-58)
         return {
-            "v": VERSION, "type": "state", "node": DEMO_NODE, "fw": "0.9.0-demo", "boot": self.boot,
+            "v": VERSION, "type": "state", "node": DEMO_NODE, "fw": "0.12.0-demo", "boot": self.boot,
             "uptime_ms": self.now_ms(), "link": "ble", "mode": self.mode, "power_epoch": self.power_epoch,
             "cfg_rev": self.cfg_rev, "wifi": wifi,
+            "mqtt": {"state": self._mqtt_state(), "sent": self.mqtt_sent, **self.mqtt},
             "safety": {"relay": lamp_on, "lamp_reason": "interlock" if interlock else "no 5 V" if rail_down else
                        ("level" if "light" in self.enabled else "stale"),
                        "interlock": interlock, "latched": sorted(self.latched), "active": sorted(self.active),
@@ -201,8 +193,6 @@ class DemoController:
         sensor = {"light_level": "light"}.get(metric, metric)
         return self.calibration[sensor]["rev"] if sensor in self.calibration else 0
 
-    # ------------------------------------------------------------ commands
-
     async def command(self, operation: str, data: dict) -> dict:
         await asyncio.sleep(0.2)
         if operation == "get_sensors":
@@ -218,7 +208,7 @@ class DemoController:
             if (key in self.enabled) != enabled:
                 self.enabled.add(key) if enabled else self.enabled.discard(key)
                 self.cfg_rev += 1
-            await asyncio.sleep(0.6)  # applied at the next frame boundary
+            await asyncio.sleep(0.6)
             self._broadcast(self.state())
             return {"applied": True, "cfg_rev": self.cfg_rev}
         if operation == "reset_latch":
@@ -240,6 +230,23 @@ class DemoController:
             return {"stored": True}
         if operation == "forget_wifi":
             self.wifi_ssid, self.wifi_state = "", "unconfigured"
+            self._broadcast(self.state())
+            return {"stored": True}
+        if operation == "set_mqtt":
+            host, port = data.get("host"), data.get("port", MQTT_DEFAULT_PORT)
+            prefix, device = data.get("prefix", MQTT_DEFAULT_PREFIX), data.get("device", "")
+            try:
+                validate_mqtt(host, port, prefix, device)
+            except ValueError as error:
+                raise RuntimeError("bad_field") from error
+            self.mqtt = {"host": host, "port": port, "topic": f"{prefix}/{device or DEMO_DEVICE}"}
+            self.next_publish_ms = 0
+            self._publish_mqtt()
+            self._broadcast(self.state())
+            return {"stored": True}
+        if operation == "forget_mqtt":
+            self.mqtt.clear()
+            self._broadcast(self.state())
             return {"stored": True}
         if operation == "get_calibration":
             return {"calibration": {key: dict(value) for key, value in self.calibration.items()}}
@@ -258,7 +265,7 @@ class DemoController:
                  round(2 + 5 * busy + random.uniform(0, 2))]
         cpu = []
         for core, load in enumerate(loads):
-            self.cpu_peaks[core] = (self.cpu_peaks[core] + [load])[-6:]  # 60 s at one request per 10 s
+            self.cpu_peaks[core] = (self.cpu_peaks[core] + [load])[-6:]
             cpu.append({"load": load, "peak": max(self.cpu_peaks[core]) + (9 if uptime < 20000 else 0)})
         free = 180_000 - (14_000 if wifi else 0) + random.randint(-1500, 1500)
         self.heap_min = min(self.heap_min, free - 2000)
@@ -309,16 +316,27 @@ class DemoController:
                                         "slope": slope, "offset": offset}
         if operation == "reset_calibration":
             self.cfg_rev += 1
-        await asyncio.sleep(0.6)  # stored, then applied at the next frame boundary
+        await asyncio.sleep(0.6)
         self._broadcast(self.state())
         return {"applied": True, "cfg_rev": self.cfg_rev}
+
+    def _mqtt_state(self) -> str:
+        if not self.mqtt:
+            return "off"
+        return "connected" if self.wifi_state == "connected" and self.mode == "normal" else "waiting_wifi"
+
+    def _publish_mqtt(self) -> None:
+        now = self.now_ms()
+        if self._mqtt_state() == "connected" and now >= self.next_publish_ms:
+            self.mqtt_sent += sum(item["value"] is not None for item in self.telemetry()["m"].values())
+            self.next_publish_ms = now + MQTT_PERIOD_MS
 
     def _wifi_up(self) -> None:
         if self.wifi_ssid and self.mode == "normal":
             self.wifi_state = "failed" if self.wifi_outage else "connected"
+            self.next_publish_ms = 0
+            self._publish_mqtt()
             self._broadcast(self.state())
-
-    # ------------------------------------------------------------ demo switches
 
     def set_wifi_outage(self, outage: bool) -> None:
         self.wifi_outage = outage
@@ -349,7 +367,7 @@ class DemoController:
     def _enter_low(self) -> None:
         if not self.external_power:
             if self.wifi_ssid:
-                self.wifi_state = "connecting"  # radio off; rejoins after the return
+                self.wifi_state = "connecting"
             self._set_mode("low_power")
 
     def _start_return(self) -> None:

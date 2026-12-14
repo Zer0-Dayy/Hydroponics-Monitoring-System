@@ -1,12 +1,8 @@
-"""Contract v2 framing, requests and message validation (see FirmwareContract.md).
-
-Length-prefixed JSON frames travel over the BLE characteristics (the only link
-to the controller). Everything received is validated here before the UI or the
-local store sees it.
-"""
+"""BLE v2 framing and validation."""
 
 import json
 import math
+import re
 import struct
 import uuid
 
@@ -22,10 +18,17 @@ MAX_MESSAGE = 4096
 
 COMMANDS = {
     "get_sensors", "set_sensor_enabled", "reset_latch", "set_wifi", "forget_wifi",
+    "set_mqtt", "forget_mqtt",
     "get_calibration", "cal_capture", "set_calibration", "reset_calibration", "get_diagnostics",
 }
-# Sensors calibrated on the device (Calibration page). Values on the wire are
-# scaled integers: x = raw input x x_scale, y = reference x y_scale.
+MQTT_STATES = ("off", "waiting_wifi", "connecting", "connected", "failed")
+MQTT_DEFAULT_PORT = 1883
+MQTT_DEFAULT_PREFIX = "incoming/data"
+MQTT_HOST_MAX = 63
+MQTT_PREFIX_MAX = 48
+MQTT_DEVICE_MAX = 32
+_TOPIC_LEVEL = re.compile(r"[A-Za-z0-9_.-]+")
+
 CALIBRATABLE = {
     "ph": {"points": 2, "x_scale": 10, "y_scale": 1000, "x_unit": "mV", "y_unit": "pH"},
     "tds": {"points": 1, "x_scale": 10, "y_scale": 10, "x_unit": "ppm", "y_unit": "ppm"},
@@ -90,6 +93,33 @@ def _text(value, limit: int, default: str = "") -> str:
     return value[:limit] if isinstance(value, str) else default
 
 
+def mqtt_host_valid(host: str) -> bool:
+    return (isinstance(host, str) and 0 < len(host) <= MQTT_HOST_MAX
+            and host[0] not in ".-" and host[-1] not in ".-" and ".." not in host
+            and re.fullmatch(r"[A-Za-z0-9.-]+", host) is not None)
+
+
+def mqtt_prefix_valid(prefix: str) -> bool:
+    return (isinstance(prefix, str) and 0 < len(prefix) <= MQTT_PREFIX_MAX
+            and all(_TOPIC_LEVEL.fullmatch(level) for level in prefix.split("/")))
+
+
+def mqtt_device_valid(device: str) -> bool:
+    return device == "" or (isinstance(device, str) and len(device) <= MQTT_DEVICE_MAX
+                            and _TOPIC_LEVEL.fullmatch(device) is not None)
+
+
+def validate_mqtt(host: str, port: int, prefix: str, device: str) -> None:
+    if not mqtt_host_valid(host):
+        raise ValueError("Enter just the broker’s IPv4 address or host name, without a scheme, port or path.")
+    if _int(port, 1, 65535) is None:
+        raise ValueError("Enter a port between 1 and 65535.")
+    if not mqtt_prefix_valid(prefix):
+        raise ValueError("Use letters, digits, dots, underscores or hyphens, with / between topic levels.")
+    if not mqtt_device_valid(device):
+        raise ValueError("Use letters, digits, dots, underscores or hyphens for the device name.")
+
+
 def parse_telemetry(message: dict) -> list[dict]:
     """Returns one sample per known metric; malformed entries are skipped."""
     metrics = message.get("m")
@@ -125,6 +155,8 @@ def parse_state(message: dict) -> dict:
     if message.get("type") != "state":
         raise ValueError("Not a state frame")
     wifi = message.get("wifi") if isinstance(message.get("wifi"), dict) else {}
+    mqtt = message.get("mqtt") if isinstance(message.get("mqtt"), dict) else {}
+    mqtt_supported = mqtt.get("state") in MQTT_STATES
     safety = message.get("safety") if isinstance(message.get("safety"), dict) else {}
     enabled = message.get("enabled") if isinstance(message.get("enabled"), list) else []
 
@@ -146,6 +178,14 @@ def parse_state(message: dict) -> dict:
             "ssid": _text(wifi.get("ssid"), 32),
             "ip": _text(wifi.get("ip"), 45),
             "rssi": _int(wifi.get("rssi"), -128, 0),
+        },
+        "mqtt_supported": mqtt_supported,
+        "mqtt": {
+            "state": mqtt["state"] if mqtt_supported else "off",
+            "host": _text(mqtt.get("host"), MQTT_HOST_MAX),
+            "port": _int(mqtt.get("port"), 1, 65535),
+            "topic": _text(mqtt.get("topic"), MQTT_PREFIX_MAX + 1 + MQTT_DEVICE_MAX),
+            "sent": _int(mqtt.get("sent"), 0, 2**32 - 1) or 0,
         },
         "safety": {
             "relay": safety.get("relay") is True,

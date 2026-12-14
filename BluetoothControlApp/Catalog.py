@@ -1,9 +1,4 @@
-"""Display metadata for the firmware's fixed sensors and metrics (contract v2).
-
-The live sensor list and enabled state come from the controller
-(`get_sensors` and the State `enabled` list). This table only adds labels,
-icons and number formatting, keyed by the protocol's metric keys.
-"""
+"""Display metadata for the controller's sensors and metrics."""
 
 from dataclasses import dataclass
 
@@ -13,7 +8,7 @@ class MetricInfo:
     key: str
     label: str
     sensor: str
-    icon: str        # flet Icons name
+    icon: str
     decimals: int
 
 
@@ -66,9 +61,6 @@ HEALTH_LABELS = {
 }
 
 
-# Firmware freshness limits (alarmStaleLimitMs: BME280 1 s, others 3 s). The
-# app sees a value once per 3 s telemetry frame, so it allows that period
-# and some link slack before it shows a retained value as stale.
 FIRMWARE_STALE_MS = {"air_temperature": 1000, "air_humidity": 1000, "air_pressure": 1000}
 FIRMWARE_STALE_DEFAULT_MS = 3000
 TELEMETRY_PERIOD_S = 3.0

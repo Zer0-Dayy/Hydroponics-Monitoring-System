@@ -1,8 +1,9 @@
-"""BleLink after a link loss (hardware finding with env:ble_tear, 28 Oct 2026):
-a lost client is closed (on Windows its GATT session otherwise keeps the bonded
-link up), the decoders forget a cut frame, and an old session's notifications
-are never mixed into the current stream."""
+"""Bluetooth connection and framing tests."""
+
 import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
 
 from BleLink import BleLink
 from Protocol import STATE_UUID, TELEMETRY_UUID, encode
@@ -124,6 +125,41 @@ def test_connect_needs_no_passkey_and_clears_a_stale_os_pairing(monkeypatch):
         assert client.notifies == [STATE_UUID, TELEMETRY_UUID, RESULT_UUID]
         assert client.reads == [STATE_UUID]  # no authentication read any more
         assert link.connected and messages == [{"v": 2, "type": "state"}]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("split", [True, False])
+def test_compact_read_during_full_state_notification(monkeypatch, split):
+    import BleLink as module
+    from Links import Target
+
+    compact = {"type": "state", "mqtt": {"state": "connected", "sent": 42}}
+    full = frame({"type": "state", "mqtt": {**compact["mqtt"], "host": "broker.lan", "port": 1883,
+                                            "topic": "incoming/data/hydro-a1b2c3"}})
+
+    class BrokerClient(ConnectingClient):
+        async def start_notify(self, uuid, callback):
+            if uuid == STATE_UUID:
+                self.notify = callback
+
+        async def read_gatt_char(self, uuid):
+            self.notify(uuid, full[:20] if split else full)
+            return frame(compact)
+
+    monkeypatch.setattr(module, "BleakClient", BrokerClient)
+    monkeypatch.setattr(module.OsBond, "remove_stale_bond", AsyncMock(return_value=False))
+
+    async def run():
+        messages = []
+        link = BleLink(lambda _, m: messages.append(m), lambda *_: None)
+        await link.connect(Target("ble", "Hydro-ESP1", "AA:BB:CC:DD:EE:FF"))
+        if split:
+            assert messages[0]["mqtt"] == compact["mqtt"]
+            link.client.notify(STATE_UUID, full[20:])
+        assert messages[-1]["mqtt"]["host"] == "broker.lan"
+        assert not link.decoders[STATE_UUID].buffer
+        await link.disconnect()
 
     asyncio.run(run())
 

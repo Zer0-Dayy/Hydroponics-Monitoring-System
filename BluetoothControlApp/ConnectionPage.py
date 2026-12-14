@@ -1,10 +1,4 @@
-"""Connection: Bluetooth discovery, connect / disconnect, demo switches.
-
-The link is open: no passkey and no pairing step. Scan, then Connect.
-
-Bluetooth is the only link to the controller. Wi-Fi is a controller setting
-on the Wi-Fi page, not a way to connect.
-"""
+"""Bluetooth discovery and demo controls."""
 
 import flet as ft
 

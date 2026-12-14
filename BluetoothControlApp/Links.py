@@ -1,8 +1,4 @@
-"""Common shape of the controller links: Bluetooth (BleLink) and the demo.
-
-A link delivers validated contract-v2 frames to `on_message(link, message)`
-and reports a lost connection through `on_disconnect(link, reason)`.
-"""
+"""Shared interface for Bluetooth and simulated links."""
 
 from dataclasses import dataclass, field
 from typing import Callable
@@ -11,9 +7,9 @@ from typing import Callable
 @dataclass
 class Target:
     """Something found by discovery that a link can connect to."""
-    kind: str                 # "ble"
+    kind: str
     label: str
-    address: str              # BLE address
+    address: str
     rssi: int | None = None
     device: object = field(default=None, repr=False)
 

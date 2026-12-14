@@ -1,11 +1,4 @@
-"""Bleak transport for the Hydroponics GATT service (contract v2).
-
-The link is open (firmware 0.11.0 and later): no passkey, no pairing, the
-same code on every platform. A pairing left over from older firmware is
-removed first (OsBond.py), so the OS never tries to encrypt with a dead key.
-State, Telemetry and Result notifications stay subscribed for the whole
-connection, so readings are recorded whatever page is open.
-"""
+"""Bluetooth LE transport for the Hydroponics GATT service."""
 
 import asyncio
 import logging
@@ -41,8 +34,9 @@ class BleLink(Link):
     def __init__(self, on_message, on_disconnect):
         super().__init__(on_message, on_disconnect)
         self.client: BleakClient | None = None
-        self.listening: BleakClient | None = None  # the only client whose notifications are decoded
+        self.listening: BleakClient | None = None
         self.decoders = {uuid: Decoder() for uuid in NOTIFY_UUIDS}
+        self.state_notified = False
         self.pending: dict[str, asyncio.Future] = {}
         self.write_lock = asyncio.Lock()
 
@@ -54,13 +48,12 @@ class BleLink(Link):
             device = await BleakScanner.find_device_by_address(target.address, timeout=8.0)
             if device is None:
                 raise ConnectionError("The controller is no longer in range. Scan again with the ESP nearby.")
-        # Uncached services: Windows may hold the GATT table of an older firmware
-        # at this address (it had other characteristics and permissions).
         client = BleakClient(device, pair=False, timeout=30, winrt={"use_cached_services": False},
                              disconnected_callback=lambda c: self._disconnected(c))
         try:
             await client.connect()
             self._clear_decoders()
+            self.state_notified = False
             self.listening = client
             for uuid in (COMMAND_UUID, *NOTIFY_UUIDS):
                 if client.services.get_characteristic(uuid) is None:
@@ -71,7 +64,11 @@ class BleLink(Link):
             self.client = client
             self.target = target
             self.connected = True
-            self._deliver(STATE_UUID, await client.read_gatt_char(STATE_UUID))
+            # A compact read can arrive between chunks of the full State notification.
+            initial = await client.read_gatt_char(STATE_UUID)
+            if not self.state_notified and self.listening is client:
+                for message in Decoder().feed(initial):
+                    self.on_message(self, message)
         except Exception as error:
             self.connected = False
             self.client = None
@@ -99,9 +96,7 @@ class BleLink(Link):
 
     @staticmethod
     async def _close(client: BleakClient | None) -> None:
-        """Always close, even after a link loss: on Windows the GATT session keeps
-        "maintaining" the connection until it is closed, so the controller
-        stays held by a dead client and every new connection fails."""
+        """Release the Windows GATT session even after a link loss."""
         if client is None:
             return
         try:
@@ -127,7 +122,7 @@ class BleLink(Link):
         self.connected = False
         dead, self.client = self.client, None
         self.listening = None
-        self._clear_decoders()  # a frame cut by the link loss must not prefix the next one
+        self._clear_decoders()
         self._fail_pending("Bluetooth connection lost")
         if dead is not None:
             asyncio.get_running_loop().create_task(self._close(dead))
@@ -135,6 +130,8 @@ class BleLink(Link):
 
     def _deliver(self, characteristic: str, data: bytes) -> None:
         for message in self.decoders[characteristic].feed(bytes(data)):
+            if characteristic == STATE_UUID and message.get("type") == "state":
+                self.state_notified = True
             if message.get("type") == "result":
                 future = self.pending.pop(str(message.get("id", "")), None)
                 if future and not future.done():
@@ -144,11 +141,10 @@ class BleLink(Link):
 
     def _notification(self, owner: BleakClient, characteristic: str, data: bytearray) -> None:
         if owner is not self.listening:
-            return  # an old session Windows kept alive: never mixed into the current stream
+            return
         try:
             self._deliver(characteristic, data)
         except (ValueError, UnicodeError):
-            # A malformed frame must not crash the UI or be taken as valid data.
             self._disconnected(None)
             asyncio.get_running_loop().create_task(self.disconnect())
 

@@ -1,8 +1,4 @@
-"""Small canvas charts: a sparkline for metric cards and a time-series chart.
-
-Flet 1.0 moved its chart controls to a separate package, so these are drawn
-directly on flet.canvas, which keeps the app at one UI dependency.
-"""
+"""Dashboard sparklines and history charts."""
 
 from datetime import datetime
 

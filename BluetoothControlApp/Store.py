@@ -1,14 +1,4 @@
-"""Laptop-side history of received samples. WiFi passwords are never stored here.
-
-The ESP has no wall clock and keeps no history: the app records every
-telemetry frame it receives, on any page and over either link. Sample time is
-the receive time minus the reported age. The firmware re-sends each 1 s
-sample in its 3 s telemetry frame and both links can deliver the same frame,
-so samples are stored once per (node, boot, metric, seq); history resolution
-is therefore about 3 s.
-
-The v1 `Readings` table of earlier versions is left untouched.
-"""
+"""SQLite history of BLE readings, alarm events and app settings."""
 
 import sqlite3
 import sys
@@ -50,8 +40,6 @@ class Store:
                 Node TEXT NOT NULL, Key TEXT NOT NULL, Value TEXT NOT NULL, PRIMARY KEY(Node, Key));
         """)
         self.connection.commit()
-
-    # ---------------------------------------------------------------- writes
 
     def record_samples(self, node: str, boot: int, cfg_rev: int, samples: list[dict], link: str,
                        received_ms: int | None = None) -> int:
@@ -95,8 +83,6 @@ class Store:
             self.connection.execute("DELETE FROM Settings WHERE Node = ? AND Key = ?", (node, key))
         self.connection.commit()
 
-    # ---------------------------------------------------------------- reads
-
     def nodes(self) -> list[str]:
         return [row[0] for row in self.connection.execute("SELECT DISTINCT Node FROM Samples ORDER BY Node")]
 
@@ -134,13 +120,7 @@ class Store:
 
     def summary(self, node: str, metrics: list[str] | None = None, since_ms: int | None = None,
                 until_ms: int | None = None) -> dict[str, dict]:
-        """Per metric: count, usable count, then min, max, mean and the latest usable value.
-
-        Values in different units are never mixed: min / max / mean / latest
-        use only the metric's latest unit; "other_units" lists the units of
-        the samples left out (recorded before a calibration changed it), and
-        "excluded" counts those usable samples.
-        """
+        """Count all samples, but compute statistics only in each metric's latest usable unit."""
         where, args = self._where(node, metrics, since_ms, until_ms, False)
         out = {}
         for metric, count, usable in self.connection.execute(

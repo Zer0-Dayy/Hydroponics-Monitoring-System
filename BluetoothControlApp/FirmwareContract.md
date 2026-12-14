@@ -1,8 +1,12 @@
 # ESP32 contract, version 2
 
-The [production firmware](../Firmware/README.md) implements contract v2. The integrated firmware identifies itself as `0.11.0`. Keep the schema in sync across `Firmware/src/domain/protocol_codec.*`, `Protocol.py`, `Catalog.py` and `DemoController.py`.
+The [bundled firmware](../Firmware/README.md) implements BLE v2 at version `0.11.0`.
+[Controller firmware 0.12.0](https://github.com/Yassine511/Hydroponics-Monitoring-System-Firmware/tree/20207cc7d2a3b96038661ce5ec1459b039751a05)
+adds optional MQTT publishing to the same protocol.
 
-**Bluetooth LE is the only link** between the app and the controller: it carries State, Telemetry, events and commands. The controller's Wi-Fi is a setting (`set_wifi` / `forget_wifi`) kept for future server publishing; the app never connects over it. The read-only LAN link of Stage 8.4 (TCP 47800, mDNS, `hello` token, `get_lan_token`, `rotate_lan_token`) was removed: those operations now get `unknown_op`.
+**Bluetooth LE carries all app traffic.** The controller uses Wi-Fi to publish
+metrics to the configured broker. The old LAN operations (`hello`,
+`get_lan_token` and `rotate_lan_token`) return `unknown_op`.
 
 ## Framing
 
@@ -52,9 +56,10 @@ The Auth gate characteristic (…0f05, `HYDRO_SECURE_V1`) of firmware 0.10 and e
 ## State
 
 ~~~json
-{"v":2,"type":"state","node":"Hydro-ESP1","fw":"0.9.0","boot":2864150233,"uptime_ms":734120,
+{"v":2,"type":"state","node":"Hydro-ESP1","fw":"0.12.0","boot":2864150233,"uptime_ms":734120,
  "link":"ble","mode":"normal","power_epoch":3,"cfg_rev":3,
  "wifi":{"state":"connected","ssid":"Greenhouse","ip":"192.168.1.42","rssi":-61},
+ "mqtt":{"state":"connected","host":"broker.lan","port":1883,"topic":"incoming/data/hydro-a1b2c3","sent":42},
  "safety":{"relay":true,"lamp_reason":"level","interlock":false,"latched":[],"active":[],"stale":[]},
  "sgp30_baseline":"learning",
  "enabled":["bme280","ds18b20","light","hcsr04","ph","tds","sgp30"]}
@@ -67,6 +72,9 @@ The Auth gate characteristic (…0f05, `HYDRO_SECURE_V1`) of firmware 0.10 and e
 | `mode` | Lowercase `powerModeName()` from the WP9 power coordinator: `normal` (external 5 V present), `transition_to_low`, `low_power` (external 5 V lost: Wi-Fi off, pH / TDS / HC-SR04 `UNPOWERED`, relay off; BLE and the 3.3 V sensors keep running), `transition_to_normal`, `degraded` (a transition step was not acknowledged in time; the controller keeps waiting and never runs two acquisition owners) or `unknown` (before the coordinator's first decision). With the firmware kill switch `POLICY_POWER_TRANSITIONS_ENABLED 0` it only reports `normal` / `low_power` from the sense pin. There is no battery field: nothing measures the battery. |
 | `power_epoch` | The 5 V rail epoch: it changes on every external-power edge. |
 | `wifi.state` | `unconfigured`, `connecting`, `connected` or `failed`. Only `connected` includes `ip` and `rssi`. State carries the SSID when available. |
+| `mqtt.state` | Firmware 0.12.0 reports `off`, `waiting_wifi`, `connecting`, `connected` or `failed`. Firmware 0.11.0 omits `mqtt`. |
+| `mqtt.sent` | Metric messages queued since boot. This count includes previous broker configurations. |
+| `mqtt.host`, `mqtt.port`, `mqtt.topic` | Configured broker and base topic. The 512-byte State read may omit these fields. The next full notification supplies them. |
 | `safety.*` | Mirrors `SafetyStatus`. `latched`, `active` and `stale` are lists of rule ids. `lamp_reason` is `lampReasonName()`: `no data`, `level`, `dwell`, `fault`, `stale`, `interlock`, `disabled`, `no 5 V` (low power: the relay coil has no supply) or `input missing` (an enabled relay-interlock rule has no fresh input: the relay is held OFF until it has). |
 | `sgp30_baseline` | `none`, `learning`, `restored` or `valid`. |
 | `enabled` | Sensor keys that are currently enabled (see Sensors). |
@@ -127,6 +135,8 @@ The `id` is at most 40 characters. Each command gets exactly one Result frame wi
 | `reset_latch` | `{"rule":n}` | `{"applied":true}` |
 | `set_wifi` | `{"ssid" (1–32 bytes),"password" (8–63 printable ASCII chars)}` | `{"stored":true}`. Watch `wifi.state` in State for the connection result. |
 | `forget_wifi` | `{}` | `{"stored":true}` |
+| `set_mqtt` | `{"host":"broker.lan","port":1883,"prefix":"incoming/data","device":"bench_1"}` | `{"stored":true}`. Watch `mqtt.state` for connection status. |
+| `forget_mqtt` | `{}` | `{"stored":true}`. Stops publishing and clears the broker. Wi-Fi settings stay in flash. |
 | `get_calibration` | `{}` | `{"calibration":{"ph":{"overridden","rev","valid","slope","offset"},"tds":{…},"light":{…}}}` |
 | `cal_capture` | `{"sensor"}` | `{"sensor","x","age_ms"}`: the sensor's raw input now, scaled (below) |
 | `set_calibration` | `{"sensor","x1","y1"[,"x2","y2"]}` | `{"applied":true,"cfg_rev":n}` |
@@ -157,6 +167,27 @@ The `id` is at most 40 characters. Each command gets exactly one Result frame wi
 - `busy` means the command queue is full. The app may retry.
 - Error strings: `bad_request`, `unknown_op`, `bad_field`, `rule_latched` (a sensor cannot be disabled or calibrated while one of its rules is latched), `rule_active` (a latch cannot be reset, or its sensor calibrated, while its condition persists), `expired`, `timeout`, `storage`, `stale` and `bad_fit` (calibration, above).
 - Configuration changes never override a latched alarm or an active interlock.
+
+## MQTT publishing
+
+Firmware 0.12.0 stores the broker in flash. Only `host` is required.
+
+| Field | Accepted value | Default |
+| --- | --- | --- |
+| `host` | IPv4 address or host name, up to 63 ASCII characters. Omit the scheme, port and path. | Required |
+| `port` | Integer from 1 to 65535 | `1883` |
+| `prefix` | Up to 48 characters. Separate nonempty levels with `/`. | `incoming/data` |
+| `device` | One level of up to 32 characters. The controller uses this as its MQTT client ID. | `hydro-` followed by the last three MAC bytes in hexadecimal |
+
+Topic levels accept ASCII letters, digits, underscores, dots and hyphens.
+The controller publishes one message per usable metric every 10 seconds.
+For example, `incoming/data/bench_1/ph` carries `{"ph":6.12}` at QoS 0 without
+retention. Disabled sensors, stale values and unusable readings are skipped.
+The retained `<prefix>/<device>/status` topic reports `online` or `offline`.
+
+The controller never subscribes to commands. It retries failed broker
+connections every 5 seconds. Use a trusted network because this version
+uses plain TCP without TLS or broker credentials.
 
 ## Events
 

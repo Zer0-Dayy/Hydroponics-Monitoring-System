@@ -1,15 +1,4 @@
-"""Controller session: the Bluetooth link, reconnects, recording and commands.
-
-No UI code here, so it can be tested with the demo controller. Rules:
-
-- Bluetooth is the only link to the controller: it carries the data and the
-  commands. Wi-Fi is a controller setting (Wi-Fi page), never a link for the
-  app. The link is open (no passkey, no pairing), so any computer can
-  connect, and a lost link is re-established automatically.
-- Every telemetry frame is recorded, whatever page is open; the store keeps
-  one row per (node, boot, metric, seq), so the 3 s re-sends of a sample
-  merge.
-"""
+"""Controller connections, commands and recording."""
 
 import asyncio
 import logging
@@ -18,17 +7,18 @@ from typing import Callable
 
 from Catalog import SENSORS, SensorInfo, sensor_parse
 from Links import Target
-from Protocol import CALIBRATABLE, parse_calibration, parse_diagnostics, parse_event, parse_state, parse_telemetry
+from Protocol import (CALIBRATABLE, MQTT_DEFAULT_PORT, MQTT_DEFAULT_PREFIX, parse_calibration,
+                      parse_diagnostics, parse_event, parse_state, parse_telemetry, validate_mqtt)
 from Store import Store
 
 STATE_STALE_S = 15
-TELEMETRY_STALE_S = 10  # three 3 s frames missed
-DIAGNOSTICS_EVERY_S = 10  # get_diagnostics poll, only while the Dashboard is open
+TELEMETRY_STALE_S = 10
+DIAGNOSTICS_EVERY_S = 10
 DIAGNOSTICS_STALE_S = 30
 BLE_RETRY_DELAYS = (2, 4, 8)
 GLOBAL = "*"  # Settings row owner for app-wide settings
 
-log = logging.getLogger("session")  # link decisions; Main.py --log FILE writes them out
+log = logging.getLogger("session")
 
 
 class Session:
@@ -58,19 +48,17 @@ class Session:
         self.readings: dict[str, dict] = {}
         self.sensors: list[SensorInfo] = list(SENSORS)
         self.calibration: dict[str, dict] = {}
-        self.diagnostics: dict | None = None  # hardware figures (get_diagnostics)
-        self.diagnostics_at = 0.0     # last answer
-        self.diagnostics_tried = 0.0  # last request, answered or not
-        self.diagnostics_supported = True  # False once the firmware answers unknown_op
+        self.diagnostics: dict | None = None
+        self.diagnostics_at = 0.0
+        self.diagnostics_tried = 0.0
+        self.diagnostics_supported = True
         self.diagnostics_busy = False
         self.ble_target: Target | None = None
-        self.want_ble = False      # the user connected and did not disconnect
+        self.want_ble = False
         self.ble_reconnecting = False
         self.recorded = 0
         self.closed = False
         self.tasks: set[asyncio.Task] = set()
-
-    # ------------------------------------------------------------ status
 
     def subscribe(self, listener: Callable[[str], None]) -> None:
         self.listeners.append(listener)
@@ -107,7 +95,6 @@ class Session:
 
     @property
     def telemetry_fresh(self) -> bool:
-        """State alone keeps the link looking alive: this says data is still flowing."""
         return self.connected and self.telemetry_at > 0 and time.monotonic() - self.telemetry_at < TELEMETRY_STALE_S
 
     @property
@@ -130,10 +117,7 @@ class Session:
         task.add_done_callback(self.tasks.discard)
         return task
 
-    # ------------------------------------------------------------ discovery
-
     async def scan(self) -> list[Target]:
-        """Bluetooth scan for controllers."""
         if self.demo:
             from DemoController import demo_ble_targets
             await asyncio.sleep(0.6)
@@ -144,8 +128,6 @@ class Session:
         except Exception as error:
             self.notify(f"Bluetooth scan failed: {error}")
             return []
-
-    # ------------------------------------------------------------ connecting
 
     async def connect_ble(self, target: Target) -> None:
         await self.ble.connect(target)
@@ -173,8 +155,6 @@ class Session:
         self._clear_diagnostics()
         self._emit("link")
 
-    # ------------------------------------------------------------ reconnect
-
     def _start_ble_reconnect(self) -> None:
         if not self.ble_reconnecting and not self.closed:
             self._spawn(self._ble_reconnect())
@@ -196,8 +176,7 @@ class Session:
                     self._emit("link")
                     await self._after_ble_connect()
                     if not self.ble.connected:
-                        # Lost again during the handshake. _on_disconnect() could not start
-                        # a new reconnect while this one runs, so keep retrying here.
+                        # A second drop during the handshake cannot start another reconnect task.
                         log.info("reconnect: link lost again right after connecting")
                         continue
                     self.notify("Bluetooth reconnected.")
@@ -230,8 +209,6 @@ class Session:
         self._clear_diagnostics()
         self._emit("link")
 
-    # ------------------------------------------------------------ messages
-
     def _on_message(self, link, message: dict) -> None:
         if self.closed:
             return
@@ -244,7 +221,7 @@ class Session:
             elif kind == "event":
                 self._event(parse_event(message))
         except (ValueError, KeyError, TypeError):
-            return  # a malformed frame is ignored, never shown as data
+            return
 
     def _state(self, state: dict) -> None:
         previous = self.state
@@ -253,7 +230,7 @@ class Session:
             self.store.set_setting(GLOBAL, "last_node", self.node)
             self.readings.clear()
         if previous and previous["boot"] != state["boot"]:
-            self.readings.clear()  # the controller restarted: sequence numbers start again
+            self.readings.clear()
             self._clear_diagnostics()
         if previous and previous["mode"] != state["mode"]:
             log.info("power mode: %s -> %s", previous["mode"], state["mode"])
@@ -263,7 +240,7 @@ class Session:
 
     def _telemetry(self, message: dict, samples: list[dict], link_kind: str) -> None:
         if self.node is None or self.state is None:
-            return  # the node name comes with State, which always arrives first
+            return
         boot = message.get("boot") if isinstance(message.get("boot"), int) else self.state["boot"]
         cfg_rev = message.get("cfg_rev") if isinstance(message.get("cfg_rev"), int) else 0
         received = time.monotonic()
@@ -272,7 +249,7 @@ class Session:
         for sample in samples:
             current = self.readings.get(sample["metric"])
             if current and current["boot"] == boot and current["seq"] > sample["seq"]:
-                continue  # an older frame
+                continue
             self.readings[sample["metric"]] = {**sample, "boot": boot, "received": received, "link": link_kind}
         self._emit("telemetry")
 
@@ -285,8 +262,6 @@ class Session:
             if event["kind"] == "trip":
                 self.notify(f"Alarm: rule {event['rule']} tripped ({event['level'].lower()}).")
         self._emit("event")
-
-    # ------------------------------------------------------------ commands
 
     async def command(self, operation: str, data: dict) -> dict:
         if not self.ble.connected:
@@ -313,7 +288,17 @@ class Session:
     async def forget_wifi(self) -> None:
         await self.command("forget_wifi", {})
 
-    # ------------------------------------------------------------ calibration
+    async def set_mqtt(self, host: str, port: int = MQTT_DEFAULT_PORT, prefix: str = "", device: str = "") -> None:
+        validate_mqtt(host, port, prefix or MQTT_DEFAULT_PREFIX, device)
+        data = {"host": host, "port": port}
+        if prefix:
+            data["prefix"] = prefix
+        if device:
+            data["device"] = device
+        await self.command("set_mqtt", data)
+
+    async def forget_mqtt(self) -> None:
+        await self.command("forget_mqtt", {})
 
     async def refresh_calibration(self) -> None:
         self.calibration = parse_calibration(await self.command("get_calibration", {}))
@@ -346,15 +331,12 @@ class Session:
         await self.command("reset_calibration", {"sensor": sensor})
         await self.refresh_calibration()
 
-    # ------------------------------------------------------------ hardware diagnostics
-
     def _clear_diagnostics(self) -> None:
         self.diagnostics = None
         self.diagnostics_at = self.diagnostics_tried = 0.0
-        self.diagnostics_supported = True  # another firmware may answer
+        self.diagnostics_supported = True
 
     async def refresh_diagnostics(self) -> None:
-        """Copies the controller's hardware snapshot; never notifies (it is a background poll)."""
         if self.diagnostics_busy:
             return
         self.diagnostics_busy = True

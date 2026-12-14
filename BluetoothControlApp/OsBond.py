@@ -1,16 +1,4 @@
-"""Removes a Bluetooth pairing the operating system still holds for the controller.
-
-Since firmware 0.11.0 the controller uses an open link: no passkey, no
-pairing, no bond. A computer that paired with older firmware still keeps that
-bond. On every connection it would then try to encrypt with a key the
-controller no longer has, and the link fails with "key missing". Before this
-module, the only fix was to remove the device by hand in Windows Settings or
-bluetoothctl.
-
-`remove_stale_bond()` runs before every connection. If the OS holds a pairing
-for this address, it removes it, on Windows through WinRT and on Linux through
-BlueZ over D-Bus. On other platforms it does nothing.
-"""
+"""Clear stale OS pairings from firmware 0.10 and earlier."""
 
 import logging
 import sys
@@ -30,8 +18,6 @@ async def remove_stale_bond(device) -> bool:
         log.warning("could not check the OS pairing: %s: %s", type(error).__name__, error)
     return False
 
-
-# ---------------------------------------------------------------- Windows (WinRT)
 
 def _address(device) -> int:
     text = getattr(device, "address", device)
@@ -58,8 +44,6 @@ async def _windows_unpair(device) -> bool:
     log.info("removed the old Windows pairing for %s", getattr(device, "address", device))
     return True
 
-
-# ---------------------------------------------------------------- Linux (BlueZ)
 
 async def _bluez_remove(device) -> bool:
     from dbus_fast import BusType, Message, MessageType

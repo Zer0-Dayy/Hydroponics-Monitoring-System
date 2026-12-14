@@ -1,17 +1,4 @@
-"""Calibration: on-demand, on-device calibration of the sensors that need it.
-
-Only pH (two buffers), TDS (one reference solution, K-factor) and the light
-sensor (one reference lux-meter reading) take a user calibration. The other
-sensors are factory-calibrated (BME280, DS18B20) or calibrate themselves
-(SGP30 baseline).
-
-Each Capture asks the controller for the sensor's raw input right now (it
-never touches the sensor bus itself: it reads the latest filtered sample).
-Save sends the captured points with their reference values; the controller
-checks the fit, stores it in its flash (it survives reboots and firmware
-updates) and applies it from the next sample. Reset goes back to the
-firmware's factory default.
-"""
+"""On-device calibration for pH, TDS and light."""
 
 import flet as ft
 
@@ -20,7 +7,6 @@ from Catalog import format_value
 from Meter import unit_label
 from Protocol import CALIBRATABLE
 
-# sensor -> how the page explains and labels it
 GUIDE = {
     "ph": {
         "title": "pH probe (pH-4502C)", "metric": "ph", "icon": ft.Icons.SCIENCE_ROUNDED,
@@ -86,8 +72,6 @@ class SensorCalibration:
             ft.Row([self.save, self.reset], spacing=10, wrap=True),
         ], width=720)
 
-    # ------------------------------------------------------------ painting
-
     def paint(self, busy: bool) -> None:
         s = self.page.app.session
         info = s.calibration.get(self.sensor)
@@ -137,8 +121,6 @@ class SensorCalibration:
         if self.sensor == "tds" and "ds18b20" not in s.enabled:
             return "TDS calibration needs the water temperature sensor (DS18B20) switched on."
         return None
-
-    # ------------------------------------------------------------ actions
 
     def _reference(self, i: int) -> float | None:
         text = (self.refs[i].value or "").strip().replace(",", ".")

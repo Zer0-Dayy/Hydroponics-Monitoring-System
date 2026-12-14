@@ -4,7 +4,7 @@ import struct
 import pytest
 
 from Protocol import (POWER_MODES, Decoder, encode, parse_calibration, parse_diagnostics, parse_event, parse_state,
-                      parse_telemetry, request)
+                      parse_telemetry, request, validate_mqtt)
 
 
 def frame(obj) -> bytes:
@@ -65,6 +65,39 @@ def test_parse_state_defaults_and_rule_lists():
     assert state["safety"]["latched"] == [0] and state["safety"]["relay"] is True
     assert state["enabled"] == ["ph"]
     assert parse_state({"v": 2, "type": "state"})["wifi"]["state"] == "unconfigured"
+    assert not state["mqtt_supported"] and state["mqtt"]["state"] == "off"
+
+
+@pytest.mark.parametrize("status", ["off", "waiting_wifi", "connecting", "connected", "failed"])
+def test_mqtt_status(status):
+    mqtt = {"state": status, "sent": 42}
+    if status != "off":
+        mqtt.update(host="broker.lan", port=1883, topic="incoming/data/hydro-a1b2c3")
+    state = parse_state({"v": 2, "type": "state", "mqtt": mqtt})
+    assert state["mqtt_supported"]
+    assert state["mqtt"] == {"host": "", "port": None, "topic": "", **mqtt}
+
+
+def test_bad_mqtt_status():
+    mqtt = {"state": "unknown", "sent": -1, "port": True, "host": [], "topic": 0}
+    state = parse_state({"v": 2, "type": "state", "mqtt": mqtt})
+    assert not state["mqtt_supported"]
+    assert state["mqtt"] == {"state": "off", "host": "", "port": None, "topic": "", "sent": 0}
+
+
+def test_mqtt_field_limits():
+    validate_mqtt("a", 1, "a", "")
+    validate_mqtt("a" * 63, 65535, "p" * 48, "d" * 32)
+    settings = dict(host="192.168.1.10", port=1883, prefix="incoming/data", device="bench_1")
+    for key, values in {
+        "host": ["", ".a", "-a", "a.", "a-", "a..b", "a:123", "mqtt://b", "a b", "é", "a" * 64, None],
+        "port": [0, 65536, True, 1883.0, "1883"],
+        "prefix": ["", "/a", "a/", "a//b", "a/+", "a/#", "p" * 49],
+        "device": ["a/b", "a+", "a b", "d" * 33],
+    }.items():
+        for value in values:
+            with pytest.raises(ValueError):
+                validate_mqtt(**{**settings, key: value})
 
 
 def test_parse_event():
@@ -79,7 +112,8 @@ def test_lan_ops_are_gone_and_calibration_ops_exist():
     for op in ("get_lan_token", "rotate_lan_token", "hello"):
         with pytest.raises(ValueError):
             request(op, {})
-    for op in ("get_calibration", "cal_capture", "set_calibration", "reset_calibration", "get_diagnostics"):
+    for op in ("get_calibration", "cal_capture", "set_calibration", "reset_calibration", "get_diagnostics",
+               "set_mqtt", "forget_mqtt"):
         assert request(op, {})["op"] == op
 
 

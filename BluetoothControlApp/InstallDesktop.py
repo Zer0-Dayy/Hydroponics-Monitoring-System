@@ -1,4 +1,4 @@
-"""Install the packaged Linux (Ubuntu/GNOME) app, icon, and launcher for the current user."""
+"""Manage the current user's Linux installation."""
 
 import argparse
 import os
@@ -9,18 +9,15 @@ import tempfile
 from pathlib import Path
 
 
-# The shared Flet 1.0.1 Linux viewer advertises this identity to GNOME, even
-# when the packed launcher passes FLET_APP_ID. The desktop file must match it.
+# GNOME matches windows to the shared Flet viewer ID.
 VIEWER_APP_ID = "com.appveyor.flet"
 
 
-def remove_old_launcher(path: Path, executable: Path) -> None:
-    """Remove only the launcher created by the previous version of this script."""
+def is_app_launcher(path: Path, executable: Path) -> bool:
     if not path.is_file():
-        return
-    contents = path.read_text(encoding="utf-8")
-    if "Name=Hydroponics Control\n" in contents and f'Exec="{executable}"\n' in contents:
-        path.unlink()
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return "Name=Hydroponics Control" in lines and f'Exec="{executable}"' in lines
 
 
 def install_file(source: Path, destination: Path, executable: bool = False) -> None:
@@ -39,29 +36,58 @@ def install_file(source: Path, destination: Path, executable: bool = False) -> N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Install Hydroponics Control for this user (Linux)")
-    parser.parse_args()
+    parser.add_argument("--uninstall", action="store_true", help="Remove the app and keep local readings")
+    args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         parser.error("This installer is for Linux desktops. On Windows, run the built HydroponicsControl.exe "
                      "(see Readme.md).")
 
-    source = Path(__file__).resolve().parent
-    executable = source / "dist" / "HydroponicsControl"
-    icon = source / "assets" / "AppIcon-256.png"
-    if not executable.is_file() or not icon.is_file():
-        parser.error("Build first with: ./build_linux.sh")
-
-    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     install_dir = data_home / "HydroponicsControl"
     applications_dir = data_home / "applications"
-    install_dir.mkdir(parents=True, exist_ok=True)
-    applications_dir.mkdir(parents=True, exist_ok=True)
-
     installed_executable = install_dir / "HydroponicsControl"
     installed_icon = install_dir / "AppIcon.png"
-    install_file(executable, installed_executable, executable=True)
-    install_file(icon, installed_icon)
+    launcher_names = (f"{VIEWER_APP_ID}.desktop", "HydroponicsControl.desktop")
+    launcher = None
 
-    launcher = applications_dir / f"{VIEWER_APP_ID}.desktop"
+    if args.uninstall:
+        installed_executable.unlink(missing_ok=True)
+        installed_icon.unlink(missing_ok=True)
+        if install_dir.is_dir() and not any(install_dir.iterdir()):
+            install_dir.rmdir()
+        print("Hydroponics Control removed. Local readings and settings were kept.")
+    else:
+        source = Path(__file__).resolve().parent
+        executable = source / "dist" / "HydroponicsControl"
+        icon = source / "assets" / "AppIcon-256.png"
+        if not executable.is_file() or not icon.is_file():
+            parser.error("Build first with: ./build_linux.sh")
+
+        for name in launcher_names:
+            candidate = applications_dir / name
+            if not candidate.exists() or is_app_launcher(candidate, installed_executable):
+                launcher = candidate
+                break
+        if launcher is None:
+            parser.error("Both launcher names are already in use by other applications.")
+
+        install_dir.mkdir(parents=True, exist_ok=True)
+        applications_dir.mkdir(parents=True, exist_ok=True)
+        install_file(executable, installed_executable, executable=True)
+        install_file(icon, installed_icon)
+        install_launcher(launcher, installed_executable, installed_icon)
+        print(f"Application launcher installed: {launcher}")
+
+    for directory in (applications_dir, Path.home() / "Desktop"):
+        for name in launcher_names:
+            path = directory / name
+            if path != launcher and is_app_launcher(path, installed_executable):
+                path.unlink()
+    if applications_dir.is_dir() and shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(applications_dir)], check=False)
+
+
+def install_launcher(launcher: Path, installed_executable: Path, installed_icon: Path) -> None:
     launcher.write_text(
         "[Desktop Entry]\n"
         "Type=Application\n"
@@ -75,14 +101,6 @@ def main() -> None:
         encoding="utf-8",
     )
     launcher.chmod(0o755)
-    remove_old_launcher(applications_dir / "HydroponicsControl.desktop", installed_executable)
-    if shutil.which("update-desktop-database"):
-        subprocess.run(["update-desktop-database", str(applications_dir)], check=False)
-    print(f"Application launcher installed: {launcher}")
-
-    desktop_dir = Path.home() / "Desktop"
-    remove_old_launcher(desktop_dir / launcher.name, installed_executable)
-    remove_old_launcher(desktop_dir / "HydroponicsControl.desktop", installed_executable)
 
 
 if __name__ == "__main__":

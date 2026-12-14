@@ -1,9 +1,4 @@
-"""Hydroponics controller desktop app (Windows and Linux). Run with --demo for a simulator.
-
-Main builds the window shell (status bar, navigation rail, page area) and
-forwards Session events to the visible page. Data, links and recording live
-in Session.py; each page is its own module.
-"""
+"""Hydroponics Control desktop app."""
 
 import argparse
 import asyncio
@@ -22,7 +17,6 @@ from Session import GLOBAL, Session
 from Store import Store
 from WifiPage import WifiPage
 
-# Navigation order: connect first, then the data, then setup (Calibration last).
 PAGES = (
     ("Dashboard", ft.Icons.DASHBOARD_OUTLINED, ft.Icons.DASHBOARD_ROUNDED),
     ("Connection", ft.Icons.BLUETOOTH_SEARCHING_OUTLINED, ft.Icons.BLUETOOTH_SEARCHING_ROUNDED),
@@ -111,11 +105,8 @@ class ControlApp:
         self.rebuild()
         page.run_task(self._ticker)
 
-    # ------------------------------------------------------------ shell
-
     @staticmethod
     def _logo() -> ft.Control:
-        # Bytes, not a path: a local path is not served in --web mode or from a PyInstaller build.
         try:
             with open(asset_path("AppIcon-128.png"), "rb") as file:
                 return ft.Image(src=file.read(), width=38, height=38)
@@ -135,7 +126,7 @@ class ControlApp:
         self._paint_status()
         self.safe_update(self.page)
         if not self.closed:
-            self.page.run_task(self.body.scroll_to, 0)  # a new page starts at its top
+            self.page.run_task(self.body.scroll_to, 0)
 
     def refresh_page(self, kind: str = "all") -> None:
         if self.closed:
@@ -159,7 +150,6 @@ class ControlApp:
         """Ages ("12 s ago"), state staleness and link badges move without new frames."""
         while not self.closed:
             await asyncio.sleep(2)
-            # Hardware diagnostics: one small request per 10 s, only while someone looks at them.
             if self.current == "Dashboard" and self.session.diagnostics_due:
                 self.run(self.session.refresh_diagnostics)
             if self.current in ("Dashboard", "Sensors", "Calibration", "Connection", "Wi-Fi"):
@@ -199,8 +189,6 @@ class ControlApp:
         self.page.theme_mode = THEMES[self.theme_name]
         self.theme_button.icon = THEME_ICONS[self.theme_name]
         self.safe_update(self.page)
-
-    # ------------------------------------------------------------ helpers for pages
 
     def run(self, handler, *args) -> None:
         self.page.run_task(handler, *args)
@@ -258,7 +246,7 @@ if __name__ == "__main__":
     if port:
         import logging
         logging.basicConfig(level=logging.WARNING)
-        os.environ["FLET_FORCE_WEB_SERVER"] = "true"  # serve only; open http://localhost:PORT yourself
+        os.environ["FLET_FORCE_WEB_SERVER"] = "true"
         ft.run(main, view=ft.AppView.WEB_BROWSER, port=port)
     else:
         ft.run(main)

@@ -1,8 +1,4 @@
-"""Metrics: recorded history per controller, summary, chart and CSV/JSON download.
-
-Works offline: everything comes from the local store, so history recorded
-earlier stays available without a connection.
-"""
+"""Local history, charts and exports."""
 
 import asyncio
 import re
@@ -59,8 +55,6 @@ class MetricsPage:
         self.picker = None
         self.root = None
 
-    # ------------------------------------------------------------ layout
-
     def build(self) -> ft.Control:
         nodes = self.app.session.store.nodes()
         node = self._node(nodes)
@@ -70,8 +64,7 @@ class MetricsPage:
         if not nodes:
             self.root = Theme.empty_state(
                 ft.Icons.INSIGHTS_ROUNDED, "No recorded metrics yet",
-                "Readings are recorded on this computer while it is connected to a controller, on any page "
-                "and over Bluetooth or Wi-Fi.",
+                "Connect over Bluetooth to record readings on this computer. Recording continues on every page.",
                 [ft.FilledButton("Connect a controller", icon=ft.Icons.SEARCH_ROUNDED,
                                  on_click=lambda e: self.app.navigate("Connection"))])
             return self.root
@@ -129,8 +122,6 @@ class MetricsPage:
             return self.app.session.node
         return nodes[0] if nodes else None
 
-    # ------------------------------------------------------------ data
-
     def _window(self) -> tuple[int | None, int | None] | None:
         if self.range == "custom":
             try:
@@ -166,7 +157,7 @@ class MetricsPage:
                     continue
                 unit = unit_label(item["unit"] or "")
                 usable = f"{100 * item['usable'] / item['count']:.0f} %" if item["count"] else "—"
-                if item["other_units"]:  # calibrated in this range: older values are in another unit
+                if item["other_units"]:
                     older = ", ".join(unit_label(u) for u in item["other_units"])
                     unit = f"{unit}; {item['excluded']:,} earlier {older} values not included"
 
@@ -189,13 +180,10 @@ class MetricsPage:
             self.app.safe_update(self.root)
 
     def needs_rebuild(self) -> bool:
-        # The empty state turns into the full page once the first samples arrive.
         return self.root is not None and not self.node_dropdown.options and kind_has_nodes(self.app)
 
     def refresh(self, kind: str) -> list:
-        return []  # history is reloaded on demand, not on every frame
-
-    # ------------------------------------------------------------ events
+        return []
 
     def _node_changed(self, _event) -> None:
         self.reload()

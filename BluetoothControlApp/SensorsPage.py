@@ -1,9 +1,4 @@
-"""Sensors: the board's fixed sensors with live health and an on/off switch.
-
-Switching needs Bluetooth. The controller persists the choice, applies it at
-a safe point and only then answers; it refuses to switch off a sensor whose
-alarm rule is latched or active.
-"""
+"""Sensor health and sampling controls."""
 
 import flet as ft
 
@@ -105,8 +100,6 @@ class SensorsPage:
         s = self.app.session
         if not s.connected:
             text = "Not connected. Connect over Bluetooth to change sensors."
-        elif not s.ble.connected:
-            text = "Connected over Wi-Fi, which is read-only. Connect over Bluetooth to change sensors."
         elif not s.state_fresh:
             text = "Controller state is stale. Changes are paused until it reports again."
         else:

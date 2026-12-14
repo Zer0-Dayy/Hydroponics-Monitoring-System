@@ -1,13 +1,16 @@
 """Session behaviour against the demo controller (no hardware needed)."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
 import Session as session_module
 from DemoController import demo_ble_targets
+from Protocol import parse_state
 from Session import Session
 from Store import Store
+from WifiPage import WifiPage
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +58,61 @@ def test_wifi_setting_does_not_open_a_link(tmp_path):
         assert s.active_link == "ble"
         await s.close()
     asyncio.run(scenario())
+
+
+def test_mqtt_publishing_over_controller_wifi(tmp_path):
+    async def scenario():
+        s = await connected_session(tmp_path)
+        await s.set_mqtt("broker.lan")
+        mqtt = s.state["mqtt"]
+        assert mqtt["state"] == "waiting_wifi" and mqtt["sent"] == 0
+        assert mqtt["topic"].startswith("incoming/data/hydro-") and mqtt["port"] == 1883
+        await s.set_wifi("Greenhouse", "longpassword")
+        await wait_for(lambda: s.state["mqtt"]["state"] == "connected")
+        sent = s.state["mqtt"]["sent"]
+        assert sent > 0 and s.demo_controller.state()["mqtt"]["sent"] == sent
+        s.demo_controller.set_wifi_outage(True)
+        assert s.state["mqtt"]["state"] == "waiting_wifi"
+        await s.set_mqtt("192.168.1.10", 31883, "farm/a", "bench_1")
+        assert s.state["mqtt"]["topic"] == "farm/a/bench_1"
+        assert s.state["mqtt"]["port"] == 31883
+        await s.forget_mqtt()
+        assert s.state["mqtt"]["state"] == "off" and s.state["mqtt"]["sent"] == sent
+        assert s.state["wifi"]["ssid"] == "Greenhouse" and s.active_link == "ble"
+        await s.close()
+    asyncio.run(scenario())
+
+
+def test_mqtt_card_waits_for_settings_and_preserves_edits():
+    session = SimpleNamespace(state=None, can_command=True, power_mode="normal")
+    page = WifiPage(SimpleNamespace(session=session))
+    page.build()
+    card = page.mqtt
+    session.state = parse_state({"type": "state", "fw": "0.11.0"})
+    page.refresh("state")
+    assert not card.form.visible and not page.send.disabled
+
+    mqtt = {"state": "connected", "sent": 12}
+    session.state = parse_state({"type": "state", "mqtt": mqtt})
+    page.refresh("state")
+    assert card.form.visible and card.form.disabled
+
+    mqtt.update(host="broker.lan", port=31883, topic="farm/a/bench_1")
+    session.state = parse_state({"type": "state", "mqtt": mqtt})
+    page.refresh("state")
+    assert not card.form.disabled and not card.stop.disabled
+    assert (card.host.value, card.port.value, card.prefix.value, card.device.value) == (
+        "broker.lan", "31883", "farm/a", "bench_1")
+    card.host.value = "new.lan"
+    session.state["mqtt"]["sent"] += 1
+    page.refresh("state")
+    assert card.host.value == "new.lan"
+    session.can_command = False
+    page.refresh("tick")
+    assert card.form.disabled
+    session.state = parse_state({"type": "state", "boot": 2, "mqtt": {"state": "off"}})
+    page.refresh("state")
+    assert card.host.value == "" and card.stop.disabled
 
 
 def test_ble_lost_then_reconnects(tmp_path):
@@ -175,7 +233,7 @@ def test_diagnostics_from_the_demo_and_reset_on_disconnect(tmp_path):
         d = s.diagnostics
         assert s.diagnostics_fresh and not s.diagnostics_due
         assert len(d["cpu"]) == 2 and d["heap"]["free"] <= d["heap"]["total"]
-        assert {item["task"] for item in d["stacks"]} >= {"Safety", "AcqNormal", "BleTransport"}
+        assert {item["task"] for item in d["stacks"]} >= {"Safety", "AcqNormal", "BleTransport", "StatusLed"}
         await s.disconnect()
         assert s.diagnostics is None and not s.diagnostics_due
         await s.close()
