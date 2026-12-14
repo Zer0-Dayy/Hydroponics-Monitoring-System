@@ -20,7 +20,7 @@
 #include "services/safety.h"
 
 #define CONFIG_NAMESPACE "hydro"
-#define CONFIG_WAKE_MS 500u                 // idle wake: housekeeping, progress
+#define CONFIG_WAKE_MS TASK_WAKE_MS_CONFIGURATION  // idle wake: housekeeping, progress
 #define CONFIG_ACK_TIMEOUT_MS 3000u         // acquisition applies at a frame boundary (<= 1 s)
 #define CONFIG_ACK_POLL_MS 50u
 #define CONFIG_GATE_WAIT_MS 100u            // one HC-SR04 ping is <= ~35 ms
@@ -41,7 +41,7 @@ static uint8_t s_requestStorage[CFG_COMMAND_QUEUE_LEN * sizeof(ConfigRequest)];
 static QueueHandle_t s_requests = NULL;
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[4 * 1024];  // cfgTaskSpec(TASK_ID_CONFIGURATION)->stackBytes
+static StackType_t s_stack[TASK_STACK_CONFIGURATION];
 static TaskHandle_t s_task = NULL;
 
 static nvs_handle_t s_nvs;
@@ -54,6 +54,8 @@ static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static uint16_t s_ackRevision;
 static ConfigWifi s_wifi;
 static uint32_t s_wifiChanges;
+static ConfigMqtt s_mqtt;
+static uint32_t s_mqttChanges;
 static bool s_haveStoredBaseline;
 static uint16_t s_storedCo2, s_storedTvoc;
 static bool s_offerPending;
@@ -230,6 +232,27 @@ static void handleWifi(const ConfigRequest* req, bool forget) {
   reply(req, ok ? PROTOCOL_OK : PROTOCOL_ERR_STORAGE, s_current.revision);
 }
 
+static void handleMqtt(const ConfigRequest* req, bool forget) {
+  ConfigMqtt mqtt;
+  memset(&mqtt, 0, sizeof(mqtt));
+  mqtt.version = CONFIG_MQTT_VERSION;
+  if (!forget) {
+    snprintf(mqtt.host, sizeof(mqtt.host), "%s", req->mqttHost);
+    mqtt.port = req->mqttPort;
+    snprintf(mqtt.prefix, sizeof(mqtt.prefix), "%s", req->mqttPrefix);
+    snprintf(mqtt.device, sizeof(mqtt.device), "%s", req->mqttDevice);
+  }
+  const bool ok = gatedSetBlob("mqtt", forget ? NULL : &mqtt, sizeof(mqtt));
+  if (ok) {
+    portENTER_CRITICAL(&s_mux);
+    memcpy(&s_mqtt, &mqtt, sizeof(s_mqtt));
+    ++s_mqttChanges;
+    portEXIT_CRITICAL(&s_mux);
+  }
+  logPrintf(LOG_LEVEL_INFO, "cfg: mqtt %s %s", forget ? "forget" : "set", ok ? "stored" : "FAILED");
+  reply(req, ok ? PROTOCOL_OK : PROTOCOL_ERR_STORAGE, s_current.revision);
+}
+
 // A calibration must never hide an alarm the sensor is part of (§12), as for
 // switching it off: refused while one of its rules is latched or active.
 static ProtocolError calibrationBlocked(SensorId sensor) {
@@ -310,6 +333,8 @@ static void handle(const ConfigRequest* req) {
     case CONFIG_REQ_SET_SENSOR_ENABLED: handleSetSensor(req); break;
     case CONFIG_REQ_SET_WIFI: handleWifi(req, false); break;
     case CONFIG_REQ_FORGET_WIFI: handleWifi(req, true); break;
+    case CONFIG_REQ_SET_MQTT: handleMqtt(req, false); break;
+    case CONFIG_REQ_FORGET_MQTT: handleMqtt(req, true); break;
     case CONFIG_REQ_SET_CALIBRATION: handleCalibration(req, false); break;
     case CONFIG_REQ_RESET_CALIBRATION: handleCalibration(req, true); break;
     default: reply(req, PROTOCOL_ERR_UNKNOWN_OP, s_current.revision); break;
@@ -411,6 +436,16 @@ bool configurationInit(void) {
     memcpy(&s_wifi, &wifi, sizeof(s_wifi));
     memset(&wifi, 0, sizeof(wifi));
   }
+  ConfigMqtt mqtt;
+  if (getBlob("mqtt", &mqtt, sizeof(mqtt)) && mqtt.version == CONFIG_MQTT_VERSION) {
+    mqtt.host[PROTOCOL_MQTT_HOST_MAX] = '\0';
+    mqtt.prefix[PROTOCOL_MQTT_PREFIX_MAX] = '\0';
+    mqtt.device[PROTOCOL_MQTT_DEVICE_MAX] = '\0';
+    if (protocolMqttHostValid(mqtt.host, strlen(mqtt.host)) &&
+        protocolMqttPrefixValid(mqtt.prefix, strlen(mqtt.prefix)) && mqtt.port != 0) {
+      memcpy(&s_mqtt, &mqtt, sizeof(s_mqtt));
+    }
+  }
   size_t tokenSize = 0;  // LAN link removed: drop its token once
   if (s_nvsOk && nvs_get_blob(s_nvs, "lan_tok", NULL, &tokenSize) == ESP_OK) {
     gatedSetBlob("lan_tok", NULL, 0);
@@ -438,15 +473,12 @@ bool configurationInit(void) {
   }
 
   const TaskSpec* spec = cfgTaskSpec(TASK_ID_CONFIGURATION);
-  if (spec->stackBytes != sizeof(s_stack)) {
-    logPrintf(LOG_LEVEL_WARN, "cfg: stack %u B, task table says %lu B", (unsigned)sizeof(s_stack),
-              (unsigned long)spec->stackBytes);
-  }
   s_task = xTaskCreateStaticPinnedToCore(configTask, spec->name, sizeof(s_stack), NULL, spec->priority,
                                          s_stack, &s_tcb, spec->core);
-  logPrintf(LOG_LEVEL_INFO, "cfg: rev %u, sensors 0x%02x, calibrated 0x%02x, wifi %s, SGP30 baseline %s",
+  logPrintf(LOG_LEVEL_INFO, "cfg: rev %u, sensors 0x%02x, calibrated 0x%02x, wifi %s, mqtt %s, SGP30 baseline %s",
             (unsigned)s_current.revision, (unsigned)s_current.sensorEnabled, (unsigned)s_current.calOverridden,
-            s_wifi.ssid[0] != '\0' ? "set" : "none", s_haveStoredBaseline ? "stored" : "none");
+            s_wifi.ssid[0] != '\0' ? "set" : "none",
+            s_mqtt.host[0] != '\0' ? "set" : "none", s_haveStoredBaseline ? "stored" : "none");
   return s_task != NULL;
 }
 
@@ -488,6 +520,14 @@ bool configurationGetWifi(ConfigWifi* out, uint32_t* changeCount) {
   if (changeCount != NULL) *changeCount = s_wifiChanges;
   portEXIT_CRITICAL(&s_mux);
   return out->ssid[0] != '\0';
+}
+
+bool configurationGetMqtt(ConfigMqtt* out, uint32_t* changeCount) {
+  portENTER_CRITICAL(&s_mux);
+  memcpy(out, &s_mqtt, sizeof(*out));
+  if (changeCount != NULL) *changeCount = s_mqttChanges;
+  portEXIT_CRITICAL(&s_mux);
+  return out->host[0] != '\0';
 }
 
 void* configurationTaskHandle(void) { return s_task; }

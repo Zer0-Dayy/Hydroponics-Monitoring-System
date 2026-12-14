@@ -19,7 +19,7 @@ static uint8_t s_queueStorage[CFG_LOG_QUEUE_LEN * sizeof(LogRecord)];
 static QueueHandle_t s_queue = NULL;
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[2 * 1024];  // cfgTaskSpec(TASK_ID_SERIAL_LOGGER)->stackBytes
+static StackType_t s_stack[TASK_STACK_SERIAL_LOGGER];
 static TaskHandle_t s_task = NULL;
 
 static portMUX_TYPE s_dropMux = portMUX_INITIALIZER_UNLOCKED;

@@ -15,6 +15,11 @@
 #define PROTOCOL_PASSWORD_MIN 8     // WPA2 passphrase, printable ASCII
 #define PROTOCOL_PASSWORD_MAX 63
 #define PROTOCOL_MAX_RULE_ID 15     // masks are 16 bits; Safety checks ruleCount
+#define PROTOCOL_MQTT_HOST_MAX 63
+#define PROTOCOL_MQTT_PREFIX_MAX 48
+#define PROTOCOL_MQTT_DEVICE_MAX 32
+#define PROTOCOL_MQTT_DEFAULT_PORT 1883
+#define PROTOCOL_MQTT_DEFAULT_PREFIX "incoming/data"  // the handover's EdgeX device-mqtt topic
 
 // writer
 
@@ -55,6 +60,11 @@ typedef struct StateView {
   const char* wifiSsid;    // NULL or "" when unconfigured
   const char* wifiIp;      // only sent when connected
   int32_t wifiRssi;
+  const char* mqttState;
+  const char* mqttHost;    // NULL or "" when no broker is set
+  uint16_t mqttPort;
+  const char* mqttTopic;   // "<prefix>/<device>" when a broker is set
+  uint32_t mqttSent;       // metric messages handed to the broker since boot
   bool relayOn;
   const char* lampReason;
   bool interlock;
@@ -113,7 +123,7 @@ size_t protocolEncodeCapture(SensorId sensor, int32_t xScaled, uint32_t ageMs, c
 // Filled by BleTransport from the Supervisor snapshot; null sections mean
 // "not measured yet" (CPU about 2 s, memory about 10 s after boot).
 #define DIAG_CORES 2
-#define DIAG_TASKS_MAX 9
+#define DIAG_TASKS_MAX 12  // >= TASK_ID_COUNT (app_config.h)
 
 typedef struct DiagnosticsTask {
   const char* name;
@@ -156,7 +166,9 @@ enum {
   CMD_OP_CAL_CAPTURE,
   CMD_OP_SET_CALIBRATION,
   CMD_OP_RESET_CALIBRATION,
-  CMD_OP_GET_DIAGNOSTICS
+  CMD_OP_GET_DIAGNOSTICS,
+  CMD_OP_SET_MQTT,
+  CMD_OP_FORGET_MQTT
 };
 
 // Calibration commands carry scaled integers (the parser keeps no floats):
@@ -193,6 +205,10 @@ typedef struct Command {
   char password[PROTOCOL_PASSWORD_MAX + 1];
   int32_t calX1, calY1, calX2, calY2;  // set_calibration, scaled (above)
   bool calTwoPoints;
+  char mqttHost[PROTOCOL_MQTT_HOST_MAX + 1];
+  uint16_t mqttPort;
+  char mqttPrefix[PROTOCOL_MQTT_PREFIX_MAX + 1];
+  char mqttDevice[PROTOCOL_MQTT_DEVICE_MAX + 1];  // "" = derived from the MAC
 } Command;
 
 // Sensors that take a calibration command: SENSOR_PH, SENSOR_TDS, SENSOR_LIGHT.
@@ -204,3 +220,15 @@ ProtocolError protocolParseCommand(const uint8_t* payload, size_t len, Command* 
 const char* protocolErrorName(ProtocolError e);
 
 const char* commandOpName(CommandOp op);
+
+// MQTT publishes individual metrics to <prefix>/<device>/<metric>.
+
+bool protocolMqttHostValid(const char* s, size_t len);
+bool protocolMqttPrefixValid(const char* s, size_t len);
+bool protocolMqttDeviceValid(const char* s, size_t len);
+
+// Return the encoded length, or zero for a disabled, stale or unusable metric.
+size_t protocolEncodeMqttMetric(const Reading* r, MonoMs now, bool sensorEnabled, char* buf, size_t cap);
+
+// "<prefix>/<device>/<metric>"; 0 if it does not fit.
+size_t protocolMqttTopic(const char* prefix, const char* device, MetricId metric, char* buf, size_t cap);

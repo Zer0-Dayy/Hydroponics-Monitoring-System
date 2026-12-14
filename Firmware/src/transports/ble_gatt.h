@@ -49,9 +49,8 @@ size_t bleGattChunkSize(void);
 // the frame).
 bool bleGattNotify(BleChannel channel, const uint8_t* data, size_t len);
 
-// Value returned by a read of the State characteristic (one whole frame,
-// header included; long reads are supported up to BLE_GATT_STATE_MAX).
-#define BLE_GATT_STATE_MAX 1024
+// ATT caps the readable State frame, including its length header, at 512 bytes.
+#define BLE_GATT_STATE_MAX 512
 bool bleGattSetStateValue(const uint8_t* frame, size_t len);
 
 // Drops the current client. Used when a notification frame was cut after

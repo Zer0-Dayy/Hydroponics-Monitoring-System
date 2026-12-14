@@ -9,6 +9,7 @@
 
 #include <stddef.h>
 
+#include "domain/alarm.h"
 #include "domain/backoff.h"
 #include "domain/cal_capture.h"
 #include "domain/calibration.h"
@@ -23,6 +24,7 @@ void setUp(void) {}
 void tearDown(void) {}
 
 static FrameAssembler s_fa;
+static Reading reading(SensorId s, MetricId m, Unit u, Health h, float value, int32_t raw, MonoMs end);
 static char s_out[4096];
 
 static ProtocolError parse(const char* json, Command* cmd) {
@@ -150,6 +152,15 @@ static void test_state_escapes_and_hides_ip_unless_connected(void) {
   v.wifiRssi = -61;
   TEST_ASSERT_TRUE(protocolEncodeState(&v, s_out, sizeof(s_out)) > 0);
   TEST_ASSERT_NOT_NULL(strstr(s_out, "\"ip\":\"192.168.1.42\",\"rssi\":-61"));
+  TEST_ASSERT_NOT_NULL(strstr(s_out, "\"mqtt\":{\"state\":\"off\",\"sent\":0}"));
+  v.mqttState = "connected";
+  v.mqttHost = "broker.lan";
+  v.mqttPort = 1883;
+  v.mqttTopic = "incoming/data/hydro-a1b2c3";
+  v.mqttSent = 42;
+  TEST_ASSERT_TRUE(protocolEncodeState(&v, s_out, sizeof(s_out)) > 0);
+  TEST_ASSERT_NOT_NULL(strstr(s_out, "\"mqtt\":{\"state\":\"connected\",\"host\":\"broker.lan\",\"port\":1883,"
+                                     "\"topic\":\"incoming/data/hydro-a1b2c3\",\"sent\":42}"));
 }
 
 static void test_results_and_sensor_list(void) {
@@ -304,7 +315,8 @@ static void test_encode_diagnostics(void) {
 
   // Worst case (every number at its maximum, all tasks) fits BleTransport's 1536 B s_data.
   static const char* kNames[DIAG_TASKS_MAX] = {"Safety", "PowerCoord", "AcqNormal", "AcqLowPower", "WifiMqtt",
-                                               "BleTransport", "Configuration", "Supervisor", "SerialLogger"};
+                                               "BleTransport", "Configuration", "Supervisor", "SerialLogger",
+                                               "StatusLed", "Configuration", "Configuration"};
   v.uptimeMs = UINT64_MAX;
   v.resetReason = "BROWNOUT";
   v.cpuMhz = v.heapTotal = v.heapFree = v.heapMin = v.heapLargest = UINT32_MAX;
@@ -357,6 +369,72 @@ static void test_parse_rejects_malformed_and_out_of_range(void) {
     snprintf(msg, sizeof(msg), "case %u", (unsigned)i);
     TEST_ASSERT_EQUAL_MESSAGE(kCases[i].expected, parse(kCases[i].json, &c), msg);
   }
+}
+
+static void test_parse_set_mqtt(void) {
+  Command c;
+  TEST_ASSERT_EQUAL(PROTOCOL_OK, parse("{\"v\":2,\"id\":\"m\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"192.168.1.10\"}}", &c));
+  TEST_ASSERT_EQUAL(CMD_OP_SET_MQTT, c.op);
+  TEST_ASSERT_EQUAL_STRING("192.168.1.10", c.mqttHost);
+  TEST_ASSERT_EQUAL(1883, c.mqttPort);
+  TEST_ASSERT_EQUAL_STRING("incoming/data", c.mqttPrefix);
+  TEST_ASSERT_EQUAL_STRING("", c.mqttDevice);
+  TEST_ASSERT_EQUAL(PROTOCOL_OK, parse("{\"v\":2,\"id\":\"m\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"mqtt.example-lab.org\","
+                                       "\"port\":31883,\"prefix\":\"farm/a\",\"device\":\"bench_1\"}}",
+                                       &c));
+  TEST_ASSERT_EQUAL_STRING("mqtt.example-lab.org", c.mqttHost);
+  TEST_ASSERT_EQUAL(31883, c.mqttPort);
+  TEST_ASSERT_EQUAL_STRING("farm/a", c.mqttPrefix);
+  TEST_ASSERT_EQUAL_STRING("bench_1", c.mqttDevice);
+  TEST_ASSERT_EQUAL(PROTOCOL_OK, parse("{\"v\":2,\"id\":\"f\",\"op\":\"forget_mqtt\"}", &c));
+  TEST_ASSERT_EQUAL(CMD_OP_FORGET_MQTT, c.op);
+  TEST_ASSERT_EQUAL_STRING("set_mqtt", commandOpName(CMD_OP_SET_MQTT));
+
+  static const char* const kBad[] = {
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\"}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"mqtt://broker\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"broker:1883\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"my broker\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"a..b\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"port\":0}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"port\":65536}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"port\":\"1883\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"prefix\":\"a/#\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"prefix\":\"/a\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"prefix\":\"a//b\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"prefix\":\"\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"device\":\"a/b\"}}",
+      "{\"v\":2,\"id\":\"a\",\"op\":\"set_mqtt\",\"data\":{\"host\":\"b\",\"device\":\"a+\"}}",
+  };
+  for (size_t i = 0; i < sizeof(kBad) / sizeof(kBad[0]); ++i) {
+    char msg[16];
+    snprintf(msg, sizeof(msg), "bad %u", (unsigned)i);
+    TEST_ASSERT_EQUAL_MESSAGE(PROTOCOL_ERR_BAD_FIELD, parse(kBad[i], &c), msg);
+  }
+}
+
+static void test_mqtt_topic_and_payload(void) {
+  char topic[96], payload[64];
+  TEST_ASSERT_TRUE(protocolMqttTopic("incoming/data", "hydro-a1b2c3", METRIC_PH, topic, sizeof(topic)) > 0);
+  TEST_ASSERT_EQUAL_STRING("incoming/data/hydro-a1b2c3/ph", topic);
+  TEST_ASSERT_EQUAL(0, protocolMqttTopic("incoming/data", "hydro-a1b2c3", METRIC_PH, topic, 10));  // too small
+
+  Reading r = reading(SENSOR_PH, METRIC_PH, UNIT_PH, HEALTH_OK, 6.25f, 0, 10000);
+  TEST_ASSERT_TRUE(protocolEncodeMqttMetric(&r, 10500, true, payload, sizeof(payload)) > 0);
+  TEST_ASSERT_EQUAL_STRING("{\"ph\":6.25}", payload);
+  TEST_ASSERT_EQUAL(0, protocolEncodeMqttMetric(&r, 10500, false, payload, sizeof(payload)));  // disabled sensor
+  TEST_ASSERT_EQUAL(0, protocolEncodeMqttMetric(&r, 10000 + alarmStaleLimitMs(METRIC_PH) + 1, true, payload,
+                                                sizeof(payload)));  // stale: never resent as new
+  r.health = HEALTH_UNCALIBRATED;
+  TEST_ASSERT_TRUE(protocolEncodeMqttMetric(&r, 10500, true, payload, sizeof(payload)) > 0);
+  r.health = HEALTH_UNPOWERED;
+  TEST_ASSERT_EQUAL(0, protocolEncodeMqttMetric(&r, 10500, true, payload, sizeof(payload)));
+  r.health = HEALTH_OK;
+  r.value = NAN;
+  TEST_ASSERT_EQUAL(0, protocolEncodeMqttMetric(&r, 10500, true, payload, sizeof(payload)));
+  Reading t = reading(SENSOR_TDS, METRIC_TDS, UNIT_PPM, HEALTH_STARTING, 0.0f, 0, 0);
+  TEST_ASSERT_EQUAL(0, protocolEncodeMqttMetric(&t, 10500, true, payload, sizeof(payload)));  // never measured
 }
 
 static void test_parse_keeps_id_for_error_reply(void) {
@@ -776,6 +854,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_encode_diagnostics);
   RUN_TEST(test_parse_rejects_malformed_and_out_of_range);
   RUN_TEST(test_parse_keeps_id_for_error_reply);
+  RUN_TEST(test_parse_set_mqtt);
+  RUN_TEST(test_mqtt_topic_and_payload);
   RUN_TEST(test_blob_defaults_seal_and_corruption);
   RUN_TEST(test_blob_sensor_change_and_slot_pick);
   RUN_TEST(test_blob_refresh_defaults_follows_compiled_values);

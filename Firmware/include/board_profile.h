@@ -67,6 +67,9 @@ enum {
 #define BOARD_POWER_SENSE_VERIFIED true
 #define BOARD_POWER_SENSE_QUALIFY_MS ((uint32_t)20)
 
+// D7 run indicator, active high.
+#define BOARD_PIN_STATUS_LED ((int8_t)9)
+
 // Relay 1 (SRD-05VDC, coil on external 5 V)
 // GPIO15 -> 220 Ohm -> IRLZ44N gate (low side), 10 kOhm gate pull-down,
 // 1N5822 flyback. High = coil energised. Contact use and load still open (§12).

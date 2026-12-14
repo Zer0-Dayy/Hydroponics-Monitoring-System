@@ -10,6 +10,7 @@
 #include "services/power_coordinator.h"
 #include "services/safety.h"
 #include "services/snapshot_store.h"
+#include "services/StatusLed.h"
 #include "services/supervisor.h"
 #include "transports/ble_transport.h"
 #include "transports/wifi_mqtt.h"
@@ -38,6 +39,7 @@ void setup(void) {
   if (!bleTransportInit()) logPrintf(LOG_LEVEL_ERROR, "BLE transport init failed - no app link");
   if (!wifiMqttInit()) logPrintf(LOG_LEVEL_ERROR, "Wi-Fi init failed - Bluetooth only");
   if (!supervisorInit()) logPrintf(LOG_LEVEL_ERROR, "supervisor init failed");
+  if (!statusLedInit()) logPrintf(LOG_LEVEL_ERROR, "status LED init failed");
 }
 
 void loop(void) {

@@ -21,11 +21,12 @@
 #include "services/power_coordinator.h"
 #include "services/safety.h"
 #include "services/snapshot_store.h"
+#include "services/StatusLed.h"
 #include "transports/ble_transport.h"
 #include "transports/wifi_mqtt.h"
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[3 * 1024];  // cfgTaskSpec(TASK_ID_SUPERVISOR)->stackBytes
+static StackType_t s_stack[TASK_STACK_SUPERVISOR];
 static TaskHandle_t s_task = NULL;
 static Snapshot s_snap;  // static: 584 B does not belong on a 3 KiB stack
 
@@ -42,16 +43,21 @@ typedef struct Watched {
   bool stalled;          // current episode, warned once
 } Watched;
 
-static Watched s_watched[] = {
-    {TASK_ID_SAFETY, "safety", SUPERVISOR_SAFETY_DEADLINE_MS, false, false},
-    {TASK_ID_ACQUISITION_NORMAL, "acq", SUPERVISOR_ACQ_DEADLINE_MS, false, false},
-    {TASK_ID_SERIAL_LOGGER, "logger", SUPERVISOR_LOGGER_DEADLINE_MS, true, false},
-    {TASK_ID_CONFIGURATION, "cfg", SUPERVISOR_CONFIG_DEADLINE_MS, false, false},
-    {TASK_ID_BLE_TRANSPORT, "ble", SUPERVISOR_BLE_DEADLINE_MS, false, false},
-    {TASK_ID_WIFI_MQTT, "wifi", SUPERVISOR_WIFI_DEADLINE_MS, false, false},
-    {TASK_ID_POWER_COORDINATOR, "power", SUPERVISOR_POWER_DEADLINE_MS, false, false},
-};
-#define WATCHED_COUNT (sizeof(s_watched) / sizeof(s_watched[0]))
+// Every TASK_TABLE row with stall_ms > 0, deadline taken from that row.
+#define TASK_X_WATCH(id, name, core, prio, stack, wake, stall) \
+  {TASK_ID_##id, name, (stall), TASK_ID_##id == TASK_ID_SERIAL_LOGGER, false},
+static Watched s_watchAll[] = {TASK_TABLE(TASK_X_WATCH)};
+#undef TASK_X_WATCH
+static Watched s_watched[TASK_ID_COUNT];
+static size_t s_watchedCount;
+
+static void buildWatchList(void) {
+  s_watchedCount = 0;
+  for (size_t i = 0; i < sizeof(s_watchAll) / sizeof(s_watchAll[0]); ++i) {
+    if (s_watchAll[i].deadlineMs > 0) s_watched[s_watchedCount++] = s_watchAll[i];
+  }
+}
+#define WATCHED_COUNT s_watchedCount
 
 // Health summary shown in the status line: OK until something degraded in
 // the last status period.
@@ -156,10 +162,12 @@ static void checkMemory(bool report) {
       {"wifi", TASK_ID_WIFI_MQTT, (TaskHandle_t)wifiMqttTaskHandle()},
       {"acqlp", TASK_ID_ACQUISITION_LOW_POWER, acquisitionLowPowerTaskHandle()},
       {"pwr", TASK_ID_POWER_COORDINATOR, (TaskHandle_t)powerCoordinatorTaskHandle()},
+      {"led", TASK_ID_STATUS_LED, (TaskHandle_t)statusLedTaskHandle()},
   };
-  uint32_t freeB[9];
+  enum { N = sizeof(tasks) / sizeof(tasks[0]) };
+  uint32_t freeB[N];
   bool low = false;
-  for (size_t i = 0; i < 9; ++i) {
+  for (size_t i = 0; i < N; ++i) {
     freeB[i] = stackFree(tasks[i].handle);
     if (tasks[i].handle != NULL && freeB[i] < SUPERVISOR_STACK_WARN_BYTES) {
       low = true;
@@ -174,7 +182,7 @@ static void checkMemory(bool report) {
   const uint32_t psramTotal = (uint32_t)heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
   const uint32_t psramFree = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
   taskENTER_CRITICAL(&s_diagLock);
-  for (size_t i = 0; i < 9; ++i) s_diag.stackFreeMin[tasks[i].id] = freeB[i];
+  for (size_t i = 0; i < N; ++i) s_diag.stackFreeMin[tasks[i].id] = freeB[i];
   s_diag.heapTotal = heapTotal;
   s_diag.heapFree = heapFree;
   s_diag.heapMin = heapMin;
@@ -191,8 +199,8 @@ static void checkMemory(bool report) {
               (unsigned long)freeB[0], (unsigned long)freeB[1], (unsigned long)freeB[2],
               (unsigned long)freeB[3], (unsigned long)freeB[4], (unsigned long)freeB[5], (unsigned long)freeB[6], (unsigned long)heapFree, (unsigned long)heapMin,
               (unsigned long)largest);
-    logPrintf(low ? LOG_LEVEL_WARN : LOG_LEVEL_INFO, "sup: stack B acqlp %lu pwr %lu", (unsigned long)freeB[7],
-              (unsigned long)freeB[8]);
+    logPrintf(low ? LOG_LEVEL_WARN : LOG_LEVEL_INFO, "sup: stack B acqlp %lu pwr %lu led %lu", (unsigned long)freeB[7],
+              (unsigned long)freeB[8], (unsigned long)freeB[9]);
   }
 }
 
@@ -316,6 +324,7 @@ static void supervisorTask(void* arg) {
 bool supervisorInit(void) {
   if (s_task != NULL) return true;
   const TaskSpec* spec = cfgTaskSpec(TASK_ID_SUPERVISOR);
+  buildWatchList();
   // Fixed for this boot: set before the task (and any reader) exists.
   s_diag.resetReason = resetReasonName(esp_reset_reason());
   s_diag.cpuMhz = getCpuFrequencyMhz();

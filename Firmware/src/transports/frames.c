@@ -33,7 +33,7 @@ uint32_t transportBootId(void) {
   return boot;
 }
 
-size_t transportEncodeState(TransportScratch* s, const char* link, char* buf, size_t cap) {
+size_t transportEncodeState(TransportScratch* s, const char* link, bool compact, char* buf, size_t cap) {
   char mode[24];
   const char* name = powerModeName(powerModeCurrent());
   size_t i = 0;
@@ -49,12 +49,16 @@ size_t transportEncodeState(TransportScratch* s, const char* link, char* buf, si
   memcpy(s->ssid, wifi.ssid, sizeof(s->ssid));
   memcpy(s->ip, wifi.ip, sizeof(s->ip));
   const bool connected = wifi.state == WIFI_STATE_CONNECTED;
+  wifiMqttGetMqttStatus(&s->mqtt);
+  const bool haveBroker = !compact && s->mqtt.host[0] != '\0';
   const StateView v = {
       .node = TRANSPORT_NODE_NAME, .fw = PROTOCOL_FIRMWARE_VERSION, .boot = transportBootId(),
       .uptimeMs = monoNowMs(), .link = link, .mode = mode,
       .powerEpoch = railStateRead().epoch, .cfgRev = s->cfg.revision,  // live 5 V epoch (WP9)
-      .wifiState = wifiStateName(wifi.state), .wifiSsid = s->ssid[0] != '\0' ? s->ssid : NULL,
-      .wifiIp = connected ? s->ip : NULL, .wifiRssi = wifi.rssi,
+      .wifiState = wifiStateName(wifi.state), .wifiSsid = !compact && s->ssid[0] != '\0' ? s->ssid : NULL,
+      .wifiIp = !compact && connected ? s->ip : NULL, .wifiRssi = wifi.rssi,
+      .mqttState = mqttStateName(s->mqtt.state), .mqttHost = haveBroker ? s->mqtt.host : NULL,
+      .mqttPort = s->mqtt.port, .mqttTopic = haveBroker ? s->mqtt.topic : NULL, .mqttSent = s->mqtt.sent,
       .relayOn = st.relayOn, .lampReason = haveSafety ? lampReasonName(st.lampReason) : "no data",
       .interlock = st.interlock, .latchedMask = st.latchedMask, .activeMask = st.activeMask,
       .staleMask = st.staleMask, .ruleCount = POLICY_RULE_COUNT,

@@ -1,8 +1,7 @@
 # ESP32 contract, version 2
 
-The [bundled firmware](../Firmware/README.md) implements BLE v2 at version `0.11.0`.
-[Controller firmware 0.12.0](https://github.com/Yassine511/Hydroponics-Monitoring-System-Firmware/tree/20207cc7d2a3b96038661ce5ec1459b039751a05)
-adds optional MQTT publishing to the same protocol.
+The [bundled firmware](../Firmware/README.md) implements BLE v2 at version
+`0.12.0` and supports optional MQTT publishing.
 
 **Bluetooth LE carries all app traffic.** The controller uses Wi-Fi to publish
 metrics to the configured broker. The old LAN operations (`hello`,
@@ -74,7 +73,7 @@ The Auth gate characteristic (…0f05, `HYDRO_SECURE_V1`) of firmware 0.10 and e
 | `wifi.state` | `unconfigured`, `connecting`, `connected` or `failed`. Only `connected` includes `ip` and `rssi`. State carries the SSID when available. |
 | `mqtt.state` | Firmware 0.12.0 reports `off`, `waiting_wifi`, `connecting`, `connected` or `failed`. Firmware 0.11.0 omits `mqtt`. |
 | `mqtt.sent` | Metric messages queued since boot. This count includes previous broker configurations. |
-| `mqtt.host`, `mqtt.port`, `mqtt.topic` | Configured broker and base topic. The 512-byte State read may omit these fields. The next full notification supplies them. |
+| `mqtt.host`, `mqtt.port`, `mqtt.topic` | Configured broker and base topic. A compact 512-byte State read may omit these fields and the Wi-Fi network details. The next full notification supplies them. |
 | `safety.*` | Mirrors `SafetyStatus`. `latched`, `active` and `stale` are lists of rule ids. `lamp_reason` is `lampReasonName()`: `no data`, `level`, `dwell`, `fault`, `stale`, `interlock`, `disabled`, `no 5 V` (low power: the relay coil has no supply) or `input missing` (an enabled relay-interlock rule has no fresh input: the relay is held OFF until it has). |
 | `sgp30_baseline` | `none`, `learning`, `restored` or `valid`. |
 | `enabled` | Sensor keys that are currently enabled (see Sensors). |

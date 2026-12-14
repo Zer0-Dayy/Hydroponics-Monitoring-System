@@ -17,11 +17,11 @@
 #include "transports/wifi_mqtt.h"
 
 #define POWER_TICK_MS 10u          // level sampling while anything is pending
-#define POWER_IDLE_TICK_MS 100u    // steady and armed: the ISR wakes us
+#define POWER_IDLE_TICK_MS TASK_WAKE_MS_POWER_COORDINATOR  // steady and armed: the ISR wakes us
 #define POWER_HAL_WAIT_MS 2000u    // AcqNormal installs the GPIO ISR service on core 1
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[4 * 1024];  // cfgTaskSpec(TASK_ID_POWER_COORDINATOR)->stackBytes
+static StackType_t s_stack[TASK_STACK_POWER_COORDINATOR];
 static TaskHandle_t s_task = NULL;
 
 static portMUX_TYPE s_modeMux = portMUX_INITIALIZER_UNLOCKED;
@@ -150,10 +150,6 @@ bool powerCoordinatorInit(void) {
   powerModeInit(&s_fsm, &cfg);
 
   const TaskSpec* spec = cfgTaskSpec(TASK_ID_POWER_COORDINATOR);
-  if (spec->stackBytes != sizeof(s_stack)) {
-    logPrintf(LOG_LEVEL_WARN, "power: stack %u B, task table says %lu B", (unsigned)sizeof(s_stack),
-              (unsigned long)spec->stackBytes);
-  }
   s_task = xTaskCreateStaticPinnedToCore(powerTask, spec->name, sizeof(s_stack), NULL, spec->priority, s_stack,
                                          &s_tcb, spec->core);
   if (s_task == NULL) {

@@ -41,7 +41,7 @@ void* bleTransportTaskHandle(void) { return 0; }
 
 #define BLE_NODE_NAME TRANSPORT_NODE_NAME
 #define BLE_IDLE_CLIENT_MS 20000u  // connected but not subscribed after this: dropped
-#define BLE_WAKE_MS 50u
+#define BLE_WAKE_MS TASK_WAKE_MS_BLE_TRANSPORT
 #define BLE_RX_BYTES 2048
 #define BLE_NOTIFY_RETRIES 40     // x 5 ms: NimBLE buffers free up as packets leave
 #define BLE_COMMAND_TTL_MS 5000u  // not handled within this: refused, never applied late
@@ -56,7 +56,7 @@ static StreamBufferHandle_t s_rx;
 
 // Task and buffers (static: never on the 6 KB stack)
 static StaticTask_t s_tcb;
-static StackType_t s_stack[6 * 1024];  // cfgTaskSpec(TASK_ID_BLE_TRANSPORT)->stackBytes
+static StackType_t s_stack[TASK_STACK_BLE_TRANSPORT];
 static TaskHandle_t s_task = NULL;
 
 static FrameAssembler s_assembler;
@@ -211,9 +211,20 @@ static void sendBusy(const char* id, uint32_t generation) {
 
 // State and telemetry
 static void publishState(bool notify, uint32_t generation) {
-  const size_t len = transportEncodeState(&s_scratch, "ble", payload(), FRAME_MAX_PAYLOAD);
-  if (len == 0 || !frameWriteHeader(s_frame, len)) return;
-  bleGattSetStateValue(s_frame, FRAME_HEADER_BYTES + len);  // value for a plain read
+  // A long State is sent in notification chunks and stored in compact form for reads.
+  size_t len = transportEncodeState(&s_scratch, "ble", false, payload(), FRAME_MAX_PAYLOAD);
+  if (len == 0) return;
+  if (FRAME_HEADER_BYTES + len > BLE_GATT_STATE_MAX) {
+    const size_t small = transportEncodeState(&s_scratch, "ble", true, payload(), FRAME_MAX_PAYLOAD);
+    if (small > 0 && FRAME_HEADER_BYTES + small <= BLE_GATT_STATE_MAX && frameWriteHeader(s_frame, small)) {
+      bleGattSetStateValue(s_frame, FRAME_HEADER_BYTES + small);
+    }
+    len = transportEncodeState(&s_scratch, "ble", false, payload(), FRAME_MAX_PAYLOAD);
+    if (len == 0 || !frameWriteHeader(s_frame, len)) return;
+  } else {
+    if (!frameWriteHeader(s_frame, len)) return;
+    bleGattSetStateValue(s_frame, FRAME_HEADER_BYTES + len);
+  }
   if (notify) sendFrame(BLE_CHANNEL_STATE, len, generation);
 }
 
@@ -365,6 +376,14 @@ static void handleCommand(size_t len, uint32_t generation) {
         memcpy(s_req.password, cmd.password, sizeof(s_req.password));
         break;
       case CMD_OP_FORGET_WIFI: s_req.kind = CONFIG_REQ_FORGET_WIFI; break;
+      case CMD_OP_SET_MQTT:
+        s_req.kind = CONFIG_REQ_SET_MQTT;
+        memcpy(s_req.mqttHost, cmd.mqttHost, sizeof(s_req.mqttHost));
+        s_req.mqttPort = cmd.mqttPort;
+        memcpy(s_req.mqttPrefix, cmd.mqttPrefix, sizeof(s_req.mqttPrefix));
+        memcpy(s_req.mqttDevice, cmd.mqttDevice, sizeof(s_req.mqttDevice));
+        break;
+      case CMD_OP_FORGET_MQTT: s_req.kind = CONFIG_REQ_FORGET_MQTT; break;
       case CMD_OP_SET_CALIBRATION:
         s_req.kind = CONFIG_REQ_SET_CALIBRATION;
         s_req.sensor = cmd.sensor;
@@ -554,13 +573,9 @@ bool bleTransportInit(void) {
     logPrintf(LOG_LEVEL_ERROR, "ble: NimBLE failed to start");
     return false;
   }
-  publishState(false, bleGattGeneration());  // also fixes the shared boot id (radio running)  // readable State before the first client
+  publishState(false, bleGattGeneration());
 
   const TaskSpec* spec = cfgTaskSpec(TASK_ID_BLE_TRANSPORT);
-  if (spec->stackBytes != sizeof(s_stack)) {
-    logPrintf(LOG_LEVEL_WARN, "ble: stack %u B, task table says %lu B", (unsigned)sizeof(s_stack),
-              (unsigned long)spec->stackBytes);
-  }
   s_task = xTaskCreateStaticPinnedToCore(bleTask, spec->name, sizeof(s_stack), NULL, spec->priority, s_stack,
                                          &s_tcb, spec->core);
   if (s_task == NULL) return false;

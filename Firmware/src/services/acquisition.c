@@ -112,10 +112,10 @@ static portMUX_TYPE s_statsMux = portMUX_INITIALIZER_UNLOCKED;
 static AcquisitionStats s_stats;
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[4 * 1024];  // cfgTaskSpec(TASK_ID_ACQUISITION_NORMAL)->stackBytes
+static StackType_t s_stack[TASK_STACK_ACQUISITION_NORMAL];
 static TaskHandle_t s_task = NULL;
 static StaticTask_t s_tcbLow;
-static StackType_t s_stackLow[4 * 1024];  // cfgTaskSpec(TASK_ID_ACQUISITION_LOW_POWER)->stackBytes
+static StackType_t s_stackLow[TASK_STACK_ACQUISITION_LOW_POWER];
 static TaskHandle_t s_taskLow = NULL;
 
 // Lease (WP9, §14)
@@ -631,10 +631,6 @@ TaskHandle_t acquisitionLowPowerTaskHandle(void) { return s_taskLow; }
 static TaskHandle_t createWorker(TaskId id, PowerWorker w, StackType_t* stack, uint32_t stackBytes,
                                  StaticTask_t* tcb) {
   const TaskSpec* spec = cfgTaskSpec(id);
-  if (spec->stackBytes != stackBytes) {
-    logPrintf(LOG_LEVEL_WARN, "acq: %s stack %lu B, task table says %lu B", spec->name, (unsigned long)stackBytes,
-              (unsigned long)spec->stackBytes);
-  }
   TaskHandle_t t = xTaskCreateStaticPinnedToCore(acqTask, spec->name, stackBytes, (void*)(uintptr_t)w,
                                                  spec->priority, stack, tcb, spec->core);
   if (t != NULL) {

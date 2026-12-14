@@ -96,10 +96,8 @@ credentials in flash. [BLE link and Wi-Fi command details](FirmwareContract.md)
 
 ## Publish Readings To MQTT
 
-The [bundled firmware](../Firmware/README.md) is 0.11.0. The **Server (MQTT)**
-controls appear when the controller reports MQTT support, starting with
-[firmware 0.12.0](https://github.com/Yassine511/Hydroponics-Monitoring-System-Firmware).
-You can also try them in demo mode without a real broker.
+The **Server (MQTT)** controls require firmware 0.12.0 or later. You can try
+them in demo mode without a broker. [Build and flash the firmware](../Firmware/README.md#build-and-test)
 
 On **Wi-Fi**, enter the broker address and select **Save server**. The
 default port is `1883` and the topic prefix is `incoming/data`. Leave the

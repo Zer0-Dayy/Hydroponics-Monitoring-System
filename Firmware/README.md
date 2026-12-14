@@ -1,6 +1,6 @@
 # ESP32-S3 Controller Firmware
 
-The integrated firmware identifies itself as **0.11.0** and targets the
+The integrated firmware identifies itself as **0.12.0** and targets the
 **ESP32-S3-WROOM-1-N16R8** with 16 MB flash and 8 MB octal PSRAM. It acquires
 seven sensors, controls the grow-lamp output, stores commissioning settings,
 and serves the desktop app over [BLE contract v2](../BluetoothControlApp/FirmwareContract.md).
@@ -66,6 +66,14 @@ configuration storage records. Use them before flashing a change.
    Use **Sensors** to review the enabled devices, then calibrate pH, TDS, and
    light against references. [Commissioning and calibration](../BluetoothControlApp/Readme.md#connect-to-a-controller)
 
+### MQTT Publishing
+
+Connect to the controller over BLE. In the desktop app open **Wi-Fi**, join
+the controller to a network, then save a broker under **Server (MQTT)**.
+The default port is `1883`. The controller publishes usable readings every
+10 seconds. Use a trusted network because the MQTT connection is unencrypted
+and accepts no login credentials. [Broker fields and topics](../BluetoothControlApp/FirmwareContract.md#mqtt-publishing)
+
 ### Bring-Up And Acceptance Images
 
 The bring-up images replace `src/main.c` with a focused test entry point.
@@ -78,13 +86,26 @@ BLE commissioning.
 | Analog inputs individually | `test_light`, `test_ph`, `test_tds` |
 | Shared I²C, or water temperature and TDS together | `test_climate`, `test_water` |
 | External 5 V sense and low-voltage relay load | `test_power_sense`, `test_lamp` |
+| UART0 on J17 | `test_uart_calc` |
 | Watchdog recovery, alarm timing, and BLE frame recovery | `stall_acq`, `stall_safety`, `alarm_latency`, `ble_tear` |
 
 The last row contains fault-injection builds for controlled bench
 acceptance tests. Use `esp32dev` for deployment. The [bench notes](docs/bench-notes.md)
 record the test setups and which hardware revisions were exercised.
 
+For the UART0 bench, flash `test_uart_calc`, then connect a 3.3 V USB-to-UART
+adapter to J17 with TX and RX crossed and a common ground. Run the checker
+with the adapter's port and a Python environment that includes pyserial. [J17 pin order](../PCB%20Design/Documentation/Port%20And%20LED%20Map.pdf)
+
+```sh
+python tools/UartCalcCheck.py /dev/ttyUSB0
+```
+
 ### Diagnostics From The Bench
+
+- D7 on GPIO9 flashes once for each monitored task that advanced during the
+  previous round. A healthy production build typically shows seven flashes
+  followed by a pause.
 
 - Run `pio device monitor -b 115200` to reopen the serial console. The
   Dashboard's **Controller hardware** section also shows uptime, restart
@@ -129,8 +150,8 @@ record the test setups and which hardware revisions were exercised.
 The firmware uses C with FreeRTOS and the Arduino-ESP32 hardware APIs.
 Two C++ adapters expose NimBLE and the Arduino Wi-Fi station to the C
 services. The normal acquisition worker and Safety run on core 1, away
-from most radio work. The core assignments and timing budgets are in
-[app_config.h](include/app_config.h).
+from most radio work. `TASK_TABLE` defines the core, priority, stack, wake
+interval and stall deadline for each application task. [Task table](include/app_config.h)
 
 | Area | Responsibility |
 | --- | --- |
@@ -138,7 +159,7 @@ from most radio work. The core assignments and timing budgets are in
 | [Acquisition and snapshot services](src/services/) | Own the sensor buses, schedule conversions, and publish the latest copied snapshot. Most sensors use a 1 s frame and the BME280 uses a 250 ms cadence. |
 | [Safety and PowerCoord](src/services/) | Safety owns the relay and alarm latches. PowerCoord tracks external power and coordinates acquisition ownership. A rail generation counter identifies 5 V samples taken before a power edge. |
 | [Configuration and domain logic](src/services/configuration.c) | Apply validated commands and store the sensor mask and probe calibration in versioned NVS records. The [portable domain layer](src/domain/) implements codecs, policies, and state machines for host testing. |
-| [BLE and Wi-Fi transports](src/transports/) | BLE publishes State every 2 s and Telemetry every 3 s while subscribed. Results and alarm events share the Result characteristic. Wi-Fi joins the configured network as a station. |
+| [BLE and Wi-Fi transports](src/transports/) | BLE publishes State every 2 s and Telemetry every 3 s while subscribed. Results and alarm events share the Result characteristic. The Wi-Fi station publishes to the configured MQTT broker. |
 | [Supervisor and diagnostics](src/services/supervisor.c) | Check task progress and watchdogs, collect stack and memory data, and publish the hardware snapshot read by the app. |
 
 Every reading carries identity, units, health, and sample timing. Consumers

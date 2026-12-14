@@ -160,6 +160,27 @@ size_t protocolEncodeState(const StateView* s, char* buf, size_t cap) {
   }
   jsonRaw(&w, "}");
 
+  jsonRaw(&w, ",\"mqtt\":{");
+  jsonKey(&w, "state");
+  jsonString(&w, s->mqttState != NULL ? s->mqttState : "off");
+  if (s->mqttHost != NULL && s->mqttHost[0] != '\0') {
+    jsonRaw(&w, ",");
+    jsonKey(&w, "host");
+    jsonString(&w, s->mqttHost);
+    jsonRaw(&w, ",");
+    jsonKey(&w, "port");
+    jsonU32(&w, s->mqttPort);
+    if (s->mqttTopic != NULL) {
+      jsonRaw(&w, ",");
+      jsonKey(&w, "topic");
+      jsonString(&w, s->mqttTopic);
+    }
+  }
+  jsonRaw(&w, ",");
+  jsonKey(&w, "sent");
+  jsonU32(&w, s->mqttSent);
+  jsonRaw(&w, "}");
+
   jsonRaw(&w, ",\"safety\":{");
   jsonKey(&w, "relay");
   jsonBool(&w, s->relayOn);
@@ -766,6 +787,8 @@ static const OpName kOps[] = {
     {"set_calibration", CMD_OP_SET_CALIBRATION},
     {"reset_calibration", CMD_OP_RESET_CALIBRATION},
     {"get_diagnostics", CMD_OP_GET_DIAGNOSTICS},
+    {"set_mqtt", CMD_OP_SET_MQTT},
+    {"forget_mqtt", CMD_OP_FORGET_MQTT},
 };
 
 const char* commandOpName(CommandOp op) {
@@ -821,10 +844,47 @@ static ProtocolError validateCalibration(const Field* data, uint8_t count, Comma
   return ok ? PROTOCOL_OK : PROTOCOL_ERR_BAD_FIELD;
 }
 
+static bool optionalText(const Field* data, uint8_t count, const char* key, size_t max,
+                         bool (*valid)(const char*, size_t), char* out, bool* present) {
+  const Field* f = findField(data, count, key);
+  *present = f != NULL;
+  if (f == NULL) return true;
+  if (f->type != JT_STRING || f->strTooLong || f->strLen > max || !valid(f->str, f->strLen)) return false;
+  memcpy(out, f->str, f->strLen + 1);
+  return true;
+}
+
+static bool emptyOrDevice(const char* s, size_t len) { return len == 0 || protocolMqttDeviceValid(s, len); }
+
+static ProtocolError validateMqtt(const Field* data, uint8_t count, Command* out) {
+  const Field* h = findField(data, count, "host");
+  if (h == NULL || h->type != JT_STRING || h->strTooLong || h->strLen > PROTOCOL_MQTT_HOST_MAX ||
+      !protocolMqttHostValid(h->str, h->strLen)) {
+    return PROTOCOL_ERR_BAD_FIELD;
+  }
+  memcpy(out->mqttHost, h->str, h->strLen + 1);
+  int32_t port = PROTOCOL_MQTT_DEFAULT_PORT;
+  if (findField(data, count, "port") != NULL && !intField(data, count, "port", 1, 65535, &port)) {
+    return PROTOCOL_ERR_BAD_FIELD;
+  }
+  out->mqttPort = (uint16_t)port;
+  bool present;
+  if (!optionalText(data, count, "prefix", PROTOCOL_MQTT_PREFIX_MAX, protocolMqttPrefixValid, out->mqttPrefix,
+                    &present)) {
+    return PROTOCOL_ERR_BAD_FIELD;
+  }
+  if (!present) snprintf(out->mqttPrefix, sizeof(out->mqttPrefix), "%s", PROTOCOL_MQTT_DEFAULT_PREFIX);
+  if (!optionalText(data, count, "device", PROTOCOL_MQTT_DEVICE_MAX, emptyOrDevice, out->mqttDevice, &present)) {
+    return PROTOCOL_ERR_BAD_FIELD;
+  }
+  return PROTOCOL_OK;
+}
+
 static ProtocolError validateData(const Field* data, uint8_t count, bool haveData, Command* out) {
   switch (out->op) {
     case CMD_OP_GET_SENSORS:
     case CMD_OP_FORGET_WIFI:
+    case CMD_OP_FORGET_MQTT:
     case CMD_OP_GET_CALIBRATION:
     case CMD_OP_GET_DIAGNOSTICS:
       return PROTOCOL_OK;  // data ignored
@@ -872,6 +932,7 @@ static ProtocolError validateData(const Field* data, uint8_t count, bool haveDat
       memcpy(out->password, p->str, p->strLen + 1);
       return PROTOCOL_OK;
     }
+    case CMD_OP_SET_MQTT: return validateMqtt(data, count, out);
     default: return PROTOCOL_ERR_UNKNOWN_OP;
   }
 }
@@ -968,4 +1029,66 @@ const char* protocolErrorName(ProtocolError e) {
     case PROTOCOL_ERR_BAD_FIT: return "bad_fit";
   }
   return "?";
+}
+
+// MQTT validation and payloads
+
+static bool alnum(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
+static bool levelChar(char c) { return alnum(c) || c == '_' || c == '-' || c == '.'; }
+
+bool protocolMqttHostValid(const char* s, size_t len) {
+  if (s == NULL || len == 0 || len > PROTOCOL_MQTT_HOST_MAX) return false;
+  if (s[0] == '.' || s[0] == '-' || s[len - 1] == '.' || s[len - 1] == '-') return false;
+  for (size_t i = 0; i < len; ++i) {
+    const char c = s[i];
+    if (!alnum(c) && c != '.' && c != '-') return false;
+    if (c == '.' && s[i + 1] == '.') return false;
+  }
+  return true;
+}
+
+bool protocolMqttDeviceValid(const char* s, size_t len) {
+  if (s == NULL || len == 0 || len > PROTOCOL_MQTT_DEVICE_MAX) return false;
+  for (size_t i = 0; i < len; ++i) {
+    if (!levelChar(s[i])) return false;
+  }
+  return true;
+}
+
+bool protocolMqttPrefixValid(const char* s, size_t len) {
+  if (s == NULL || len == 0 || len > PROTOCOL_MQTT_PREFIX_MAX) return false;
+  if (s[0] == '/' || s[len - 1] == '/') return false;
+  for (size_t i = 0; i < len; ++i) {
+    if (s[i] == '/') {
+      if (s[i + 1] == '/') return false;
+    } else if (!levelChar(s[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+size_t protocolMqttTopic(const char* prefix, const char* device, MetricId metric, char* buf, size_t cap) {
+  if (buf == NULL || cap == 0 || metric >= METRIC_COUNT) return 0;
+  const int n = snprintf(buf, cap, "%s/%s/%s", prefix, device, metricName(metric));
+  if (n <= 0 || (size_t)n >= cap) {
+    buf[0] = '\0';
+    return 0;
+  }
+  return (size_t)n;
+}
+
+size_t protocolEncodeMqttMetric(const Reading* r, MonoMs now, bool sensorEnabled, char* buf, size_t cap) {
+  if (r == NULL || !sensorEnabled || r->metric >= METRIC_COUNT) return 0;
+  if (r->health != HEALTH_OK && r->health != HEALTH_UNCALIBRATED) return 0;
+  if (r->intervalEndMs == 0 || !isfinite(r->value)) return 0;
+  const MonoMs age = now > r->intervalEndMs ? now - r->intervalEndMs : 0;
+  if (age > alarmStaleLimitMs(r->metric)) return 0;
+  JsonWriter w;
+  jsonWriterInit(&w, buf, cap);
+  jsonRaw(&w, "{");
+  jsonKey(&w, metricName(r->metric));
+  jsonFloat(&w, r->value);
+  jsonRaw(&w, "}");
+  return jsonWriterLength(&w);
 }

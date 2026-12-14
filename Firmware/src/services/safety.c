@@ -37,7 +37,7 @@ static uint8_t s_statusStorage[sizeof(SafetyStatus)];
 static QueueHandle_t s_status = NULL;
 
 static StaticTask_t s_tcb;
-static StackType_t s_stack[3 * 1024];  // cfgTaskSpec(TASK_ID_SAFETY)->stackBytes
+static StackType_t s_stack[TASK_STACK_SAFETY];
 static TaskHandle_t s_task = NULL;
 
 // WP8: command queue and event journal
@@ -324,10 +324,6 @@ bool safetyInit(void) {
   relayWrite(false);
 
   const TaskSpec* spec = cfgTaskSpec(TASK_ID_SAFETY);
-  if (spec->stackBytes != sizeof(s_stack)) {
-    logPrintf(LOG_LEVEL_WARN, "safety: stack %u B, task table says %lu B",
-              (unsigned)sizeof(s_stack), (unsigned long)spec->stackBytes);
-  }
   const BaseType_t safetyCore = spec->core;
   s_task = xTaskCreateStaticPinnedToCore(safetyTask, spec->name, sizeof(s_stack), NULL,
                                          spec->priority, s_stack, &s_tcb, safetyCore);

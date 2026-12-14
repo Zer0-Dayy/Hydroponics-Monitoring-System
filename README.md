@@ -29,6 +29,7 @@ flowchart LR
     Snapshot --> Safety["Local Safety Task"]
     Safety --> Relay["Grow-Lamp Relay"]
     Snapshot --> BLE["BLE v2"]
+    Snapshot --> Broker["Optional MQTT Broker"]
     BLE <--> App["Hydroponics Control Desktop App"]
     App --> History["Local SQLite History"]
 ```
@@ -42,9 +43,9 @@ nonvolatile storage. [Firmware architecture](Firmware/README.md#firmware-archite
 
 The desktop app receives live state, telemetry, and alarm events over BLE v2.
 It also handles commissioning commands, diagnostics, and CSV or JSON exports
-from its local SQLite history. The optional Wi-Fi station joins a configured
-network. Telemetry in this release uses BLE. The BLE link is open and carries
-Wi-Fi credentials unencrypted. [BLE contract](BluetoothControlApp/FirmwareContract.md#bluetooth-le)
+from its local SQLite history. The controller can also publish readings to an
+MQTT broker over Wi-Fi. The BLE link is open and carries Wi-Fi credentials
+unencrypted. [BLE and MQTT contract](BluetoothControlApp/FirmwareContract.md)
 
 ## Measurements And Power
 
@@ -60,7 +61,7 @@ Wi-Fi credentials unencrypted. [BLE contract](BluetoothControlApp/FirmwareContra
 
 The PCB is designed to retain the 3.3 V branch from a 3S battery when external
 5 V is lost. The relay interface and 5 V sensors depend on the external
-supply. Firmware 0.11.0 reports external power state by default. Automatic
+supply. The firmware reports external power state by default. Automatic
 grow-lamp control ships enabled, while example alarm rules and full
 power-mode transitions ship disabled. [Power and safety policy](Firmware/README.md#power-and-safety-policy)
 
