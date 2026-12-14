@@ -1,21 +1,5 @@
-// Grow-lamp decision from the DFR0026 light level (bring-up, ahead of WP7).
-// Pure C, host-tested. Decides only: the caller drives the relay.
-//
-// Hysteresis: ON below onBelowMv, OFF above offAboveMv, unchanged in between.
-// Dwell: after a change the state is held for minOnMs / minOffMs, which also
-// covers boot (init counts as a change to OFF), so a reset loop cannot cycle
-// the lamp. The sensor may see the lamp it controls: offAboveMv must sit above
-// the "night + lamp ON" reading measured at the final sensor position.
-//
-// Readings: OK and UNCALIBRATED (the light driver publishes uncalibrated mV)
-// are used; a saturated one counts as bright. Anything else holds the state,
-// and faultsToOff such readings in a row force OFF at once (safe state: relay
-// de-energised, lamp on NO contact).
-//
-// Acts on UNCALIBRATED mV by explicit decision (relative light level; no lux
-// calibration, D13). It does not check reading age itself: in production
-// domain/safety_core feeds it each new light result and calls
-// lampControlForceOff() when the light data is stale (audit B1).
+// Preserves dwell across startup. Set the off threshold above the night reading with the lamp on.
+// Saturated light counts as bright. Safety handles stale readings and overrides dwell when turning off.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

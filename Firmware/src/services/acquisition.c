@@ -31,7 +31,7 @@
 #include "services/safety.h"
 #include "services/snapshot_store.h"
 
-// ---- Buses and drivers: owned by the lease holder only (§11, §14) ------------
+// Buses and drivers: owned by the lease holder only (§11, §14)
 static I2cBus s_i2c = I2C_BUS_INIT;
 static OneWireBus s_oneWire = ONE_WIRE_BUS_INIT;
 static AdcChannel s_adcLight = ADC_CHANNEL_INIT;
@@ -60,7 +60,7 @@ static TdsDriver s_tds;
 static PhDriver s_ph;
 static Hcsr04Driver s_hc;
 
-// ---- Per-driver stepping (init -> start -> poll), as test/bringup/water_main.c
+// Per-driver stepping (init -> start -> poll), as test/bringup/water_main.c
 enum { RUN_BME280 = 0, RUN_DS18B20, RUN_SGP30, RUN_HCSR04, RUN_TDS, RUN_PH, RUN_LIGHT, RUN_COUNT };
 
 typedef struct DriverRun {
@@ -97,14 +97,14 @@ static const uint8_t kFrameOrder[] = {RUN_DS18B20, RUN_SGP30, RUN_HCSR04, RUN_TD
 enum { JOB_FRAME = 0, JOB_BME280, JOB_COUNT };
 static ScheduleJob s_jobs[JOB_COUNT];
 
-// ---- Applied configuration (WP8): read at frame boundaries only ---------------
+// Applied configuration (WP8): read at frame boundaries only
 static uint16_t s_appliedRevision;  // stamped into every Reading as configRevision
 static ConfigBlob s_cfg;            // task-private copy (static: not on the stack)
 #define BASELINE_OFFER_PERIOD_MS ((MonoMs)60 * 60 * 1000)  // Configuration rate-limits the write too
 static MonoMs s_nextBaselineOfferMs;
 static volatile Sgp30BaselineStatus s_sgpBaseline = SGP30_BASELINE_NONE;  // one writer, word-sized
 
-// ---- Working snapshot and rule state (task-private) --------------------------
+// Working snapshot and rule state (task-private)
 static Snapshot s_work;
 static AlarmRuleState s_ruleState[POLICY_RULE_COUNT];
 
@@ -118,7 +118,7 @@ static StaticTask_t s_tcbLow;
 static StackType_t s_stackLow[4 * 1024];  // cfgTaskSpec(TASK_ID_ACQUISITION_LOW_POWER)->stackBytes
 static TaskHandle_t s_taskLow = NULL;
 
-// ---- Lease (WP9, §14) ------------------------------------------------------------
+// Lease (WP9, §14)
 // Everything above is shared by the two workers but touched only by the lease
 // holder; the lock below orders the hand-over between the cores.
 static portMUX_TYPE s_leaseMux = portMUX_INITIALIZER_UNLOCKED;
@@ -137,7 +137,7 @@ static bool s_forceApply;       // a new holder applies the configuration at onc
     portEXIT_CRITICAL(&s_statsMux);  \
   } while (0)
 
-// ---- Bookkeeping after a result ----------------------------------------------
+// Bookkeeping after a result
 
 static void evaluateRules(const Reading* r, MonoMs now) {
   for (uint8_t i = 0; i < POLICY_RULE_COUNT; ++i) {
@@ -254,7 +254,7 @@ static void guardTimeout(DriverRun* run, MonoMs now) {
   storeResults(run, now, true);
 }
 
-// ---- Blocking rules (§9) -------------------------------------------------------
+// Blocking rules (§9)
 
 static bool isBlocking(uint32_t budgetMs) { return budgetMs > 2; }
 
@@ -277,7 +277,7 @@ static bool pingAllowed(MonoMs now) {
   return !ds->pending || ds->nextPollMs > now + CFG_HCSR04_TIMEOUT_MS + 2;
 }
 
-// ---- Start and poll ------------------------------------------------------------
+// Start and poll
 
 static void prepareInputs(uint8_t runId, MonoMs now) {
   if (runId == RUN_SGP30) {
@@ -348,7 +348,7 @@ static bool tryPoll(uint8_t runId, MonoMs now) {
   return true;
 }
 
-// ---- Frame and slot boundaries ---------------------------------------------------
+// Frame and slot boundaries
 
 // pH is provisional (UNCALIBRATED in pH units) until the user fits it on the
 // device; the compiled nominal fit is never buffer-verified (D13).

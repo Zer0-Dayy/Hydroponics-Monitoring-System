@@ -1,44 +1,8 @@
-// sgp30 driver. Work package WP6 (Stage 2). Architecture §9, §10, §16 (D13, D18).
-// Datasheet: Sensirion SGP30 v1.0, May 2020 (E13; local copy in
-// Electrical System Study/Datasheets/Sensirion_Gas_Sensors_Datasheet_SGP30.pdf).
-//
-// Retained 3.3 V supply, shared I2C bus with the BME280 (address 0x58). The
-// Adafruit breakout regulates the chip's 1.8 V and shifts the I2C levels.
-// Produces Tvoc (ppb) and Co2eq (ppm, an estimate - never a CO2 measurement).
-//
-// init() checks the feature set (product type 0), sends iaq_init and restores
-// a baseline if one is known. Then one measure_iaq per second from the
-// absolute frame: start() sends the command, poll() reads 6 bytes once the
-// 12 ms conversion is over and checks the CRC-8 of each word. The sensor NACKs
-// while it converts, so it is read once, never polled.
-//
-// Health, highest priority first:
-//   FAULT              CRC or bus error on this measurement (also while warming)
-//   WARMING            first 15 s after iaq_init (fixed 400 ppm / 0 ppb)
-//   DEPENDENCY_INVALID humidity compensation enabled but its input is stale
-//   UNCALIBRATED       baseline still LEARNING (no restore, < 12 h) - D13
-//   OK                 otherwise; kQualityUncompensated if no humidity input
-//
-// Unlike the BME280, a single fault does NOT force a re-init: re-init means a
-// new iaq_init and 15 s of WARMING. CRC/bus errors and missed seconds (start()
-// later than 1.8 s after the previous one) count as gaps; after 3 consecutive
-// gaps start() returns Fault and the caller re-runs init(), which re-applies
-// the last known baseline.
-//
-// Baseline persistence belongs to Configuration (WP8, NVS). This driver only
-// keeps a RAM copy: it is fetched hourly once VALID or RESTORED, read with
-// sgp30DriverGetBaseline() and restored at init from sgp30DriverSetBaseline().
-//
-// Worst-case blocking (I2C_BUS_TIMEOUT_MS = T per transaction):
-//   init()    ~30 ms + 4 T  (feature set, iaq_init, set_iaq_baseline, each
-//                            followed by its 10 ms maximum duration)
-//   start()   1 T           (one command write)
-//   poll()    2 T           (6-byte read + humidity write or baseline command);
-//                            Pending until start+13 ms; once an hour Pending
-//                            for 11 ms more to read the baseline (1 T)
-//   others    no bus access
-//
-// Implements the SensorDriver contract in drivers/sensor_driver.h.
+// Sensirion SGP30 v1.0, shared I2C at 0x58. CO2eq is estimated from VOCs.
+// One sample per second. Read once after the conversion delay because the sensor NACKs while busy.
+// After three consecutive missed or faulted samples, reinitialize and restore the RAM baseline.
+// Without a stored baseline, allow 12 hours for learning. Configuration owns persistent storage.
+// I2C budget: init ~30 ms + 4 transactions, start 1, poll up to 3 during baseline capture.
 #pragma once
 #include "drivers/sensor_driver.h"
 #include "hal/i2c_bus.h"
@@ -59,7 +23,6 @@ enum {
   SGP30_BASELINE_VALID      // learned for 12 h without a restart
 };
 
-// Members after `base` are private to sgp30.c.
 typedef struct Sgp30Driver {
   SensorDriver base;  // must stay first
   Sgp30Config config_;
@@ -88,7 +51,6 @@ typedef struct Sgp30Driver {
   Reading results_[SGP30_METRICS];
 } Sgp30Driver;
 
-// Constructor. Use &driver.base wherever a SensorDriver* is expected.
 void sgp30DriverConstruct(Sgp30Driver* self, const Sgp30Config* config);
 
 // Humidity compensation input from the latest BME280 temperature and humidity

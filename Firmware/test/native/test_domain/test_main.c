@@ -326,7 +326,7 @@ static void test_lamp_saturated_counts_as_bright(void) {
   TEST_ASSERT_FALSE(lampControlUpdate(&c, &r, 60000));
 }
 
-// ---- alarm rules (§12) --------------------------------------------------------
+// alarm rules (§12)
 
 static const AlarmRule kHotRule = {.ruleId = 0, .enabled = true, .metric = METRIC_AIR_TEMPERATURE,
                                    .comparison = COMPARISON_ABOVE, .tripThreshold = 40.0f,
@@ -393,7 +393,7 @@ static void test_alarm_stale_limits_per_metric(void) {
   TEST_ASSERT_EQUAL_UINT32(CFG_STALE_ORDINARY_MS, alarmStaleLimitMs(METRIC_TVOC));
 }
 
-// ---- schedule (§9) ----------------------------------------------------------
+// schedule (§9)
 
 static void test_schedule_bme280_runs_four_times_per_frame(void) {
   ScheduleJob jobs[2];
@@ -443,7 +443,7 @@ static void test_schedule_defers_step_crossing_bme280_slot(void) {
   TEST_ASSERT_TRUE(scheduleFitsBefore(262, 50, 500));
 }
 
-// ---- safety core (§12) ------------------------------------------------------
+// safety core (§12)
 
 static const SafetyConfig kSafetyTest = {true, {40.0f, 120.0f, 30000, 30000, 3}, 3000};
 

@@ -1,9 +1,4 @@
-// Relay 1 output (GPIO15, IRLZ44N low side). HAL, Stage 4 (WP7).
-// SOLE USER: services/safety.c (§11 invariant "Safety alone writes relay
-// outputs"). Do not include this header anywhere else.
-//
-// gpioApplySafeDefaults() has already driven the pin to its de-energised
-// level and made it an output; relayWrite() only changes the level.
+// Safety alone writes the relay. gpioApplySafeDefaults() sets its inactive level before Safety starts.
 #pragma once
 #include <stdbool.h>
 

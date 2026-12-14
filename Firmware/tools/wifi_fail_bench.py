@@ -1,9 +1,6 @@
-"""Wi-Fi failure-path bench (Stage 8.4): store credentials for a network that does
-not exist, watch the State report 'connecting' / 'failed' with growing retries,
-then forget them. Uses the app's BleLink; no pairing needed, the app closed.
+"""Test Wi-Fi retries with an unavailable network, then clear the test credentials.
 
-From Firmware/ on Linux:
-  APP=../BluetoothControlApp
+Close the app. From Firmware, set APP=../BluetoothControlApp and run:
   "$APP/.venv/bin/python" tools/wifi_fail_bench.py "$APP" 75
 """
 import asyncio

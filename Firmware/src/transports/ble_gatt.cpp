@@ -1,9 +1,4 @@
-// NimBLE-Arduino implementation of ble_gatt.h. The only C++ file in the
-// project: NimBLE-Arduino is a C++ library, and ESP-Demo already proved this
-// version on espressif32@6.12.0 / ESP32-S3. Everything it exports is C.
-//
-// Compiled only with -D FW_ENABLE_BLE (the production envs), so the bring-up
-// images do not link NimBLE.
+// C interface to NimBLE-Arduino. Linked only when FW_ENABLE_BLE is set.
 #ifdef FW_ENABLE_BLE
 #include "transports/ble_gatt.h"
 

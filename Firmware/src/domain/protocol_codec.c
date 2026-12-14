@@ -6,7 +6,7 @@
 
 #include "domain/alarm.h"
 
-// ================================================================ writer
+// writer
 
 void jsonWriterInit(JsonWriter* w, char* buf, size_t cap) {
   w->buf = buf;
@@ -106,7 +106,7 @@ void jsonBitList(JsonWriter* w, uint16_t mask, uint8_t count) {
   put(w, "]", 1);
 }
 
-// ================================================================ encoders
+// encoders
 
 static void header(JsonWriter* w, const char* type) {
   jsonRaw(w, "{\"v\":2,\"type\":");
@@ -469,7 +469,7 @@ size_t protocolEncodeDiagnostics(const DiagnosticsView* v, char* buf, size_t cap
   return jsonWriterLength(&w);
 }
 
-// ================================================================ parser
+// parser
 
 #define FIELD_KEY_MAX 15
 #define FIELD_STR_MAX 64

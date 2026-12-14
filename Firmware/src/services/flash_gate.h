@@ -1,5 +1,4 @@
 // Flash-write gate: keeps NVS commits out of the HC-SR04 echo window.
-// Work package WP8 (Stage 5). RTOS Architecture content_2 §227.
 //
 // A flash write or erase disables the cache on both cores, which delays the
 // echo-edge interrupt on core 1 and corrupts the distance. Acquisition holds

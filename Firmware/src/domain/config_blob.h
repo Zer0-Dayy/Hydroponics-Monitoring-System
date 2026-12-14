@@ -1,24 +1,6 @@
-// Versioned configuration record persisted by services/configuration (§17).
-// Pure C. Work package WP8 (Stage 5).
-//
-// Stored in two NVS slots (A/B). A change writes the inactive slot with the
-// next revision; boot loads the newest slot whose magic, schema and CRC are
-// valid, else the compiled defaults (policy_config.h). The revision is what
-// every Reading carries as configRevision.
-//
-// Wi-Fi credentials and the SGP30 baseline are NOT in here: they have their
-// own NVS keys and write rates.
-//
-// The sensor mask and the pH / TDS / light calibrations are set by commands.
-// The lamp policy has no command, so it always comes from the compiled
-// defaults (policy_config.h). configBlobRefreshDefaults() copies the compiled
-// values on every load, so a re-measured value in the source is never shadowed
-// by an old copy in flash - except for a calibration whose CAL_BIT_* is set in
-// calOverridden: the user fitted it on the device and it is kept.
-//
-// Schema 2 (calibration commands) added `light` and `calOverridden`. A schema 1
-// slot is migrated at boot (configBlobMigrateV1) so the sensor mask survives
-// the firmware update.
+// Boot selects the newest valid A/B NVS slot by revision and CRC, with compiled defaults as fallback.
+// Schema 1 migration preserves the sensor mask. Wi-Fi and SGP30 use separate NVS keys.
+// Compiled lamp policy and default calibrations refresh at boot. User-fitted calibrations persist.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

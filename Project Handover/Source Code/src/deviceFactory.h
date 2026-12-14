@@ -15,8 +15,7 @@
 #include "waterTemp.h"
 #include "timer.h"
 
-// Creates the correct Device subclass based on the profile name string
-// received from the server config.
+// Selects a device by its server profile name.
 class DeviceFactory {
 public:
     static Device* createDevice(const String& profileName,

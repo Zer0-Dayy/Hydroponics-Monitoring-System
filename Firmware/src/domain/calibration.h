@@ -1,5 +1,3 @@
-// Unit conversion and calibration stages (§3, §14). Pure C.
-// Work packages: WP5 (pH/TDS), WP3 (light).
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -33,7 +31,7 @@ bool linearFromTwoPoints(float x1, float y1, float x2, float y2, uint16_t revisi
 // the middle 6). Returns 0 if n <= 2 * trim.
 float trimmedMeanU32(uint32_t* samples, uint8_t n, uint8_t trim);
 
-// ---- On-device calibration (WP8, Calibration page) ----------------------------
+// On-device calibration (WP8, Calibration page)
 // Which stored fits the user made on the device (ConfigBlob.calOverridden).
 // A fit without its bit is the compiled default and is refreshed at boot.
 #define CAL_BIT_PH 0x01u

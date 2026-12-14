@@ -1,13 +1,5 @@
-// Raw calibration input from the latest snapshot (WP8, Calibration page).
-// Pure C, host-tested.
-//
-// Acquisition stays the only ADC owner: a capture never touches a driver. It
-// reads the raw level every calibratable driver already publishes in
-// Reading.raw (filtered pin mV) and converts it to the x the stored fit uses:
-//   pH     module mV   (pin mV through the 10k/15k divider)
-//   TDS    ppm referred to 25 degC with the nominal datasheet curve, before K
-//          (needs a fresh water temperature, as the driver does)
-//   light  pin mV
+// Capture uses the last snapshot. Fit inputs are module mV for pH, nominal ppm at 25 °C
+// for TDS (requires fresh water temperature), and pin mV for light.
 #pragma once
 #include <stdint.h>
 

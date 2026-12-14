@@ -31,7 +31,7 @@
 
 static const char* const kSlotKey[2] = {"cfg_a", "cfg_b"};
 
-// ---- Mailboxes and queues (static) --------------------------------------------
+// Mailboxes and queues (static)
 static StaticQueue_t s_appliedControl;
 static uint8_t s_appliedStorage[sizeof(ConfigBlob)];
 static QueueHandle_t s_applied = NULL;
@@ -44,7 +44,6 @@ static StaticTask_t s_tcb;
 static StackType_t s_stack[4 * 1024];  // cfgTaskSpec(TASK_ID_CONFIGURATION)->stackBytes
 static TaskHandle_t s_task = NULL;
 
-// ---- State --------------------------------------------------------------------
 static nvs_handle_t s_nvs;
 static bool s_nvsOk;
 static ConfigBlob s_current;   // task-owned after init
@@ -65,7 +64,7 @@ static bool s_baselineWritten;
 static bool s_historyWritten;
 static ConfigRequest s_req;  // task-private: keeps the stack small
 
-// ---- Compiled defaults ---------------------------------------------------------
+// Compiled defaults
 static void compiledDefaults(ConfigDefaults* d) {
   const LampControlConfig l = {POLICY_LAMP_ON_BELOW_MV, POLICY_LAMP_OFF_ABOVE_MV, POLICY_LAMP_MIN_ON_MS,
                                POLICY_LAMP_MIN_OFF_MS, POLICY_LAMP_FAULTS_TO_OFF};
@@ -95,7 +94,7 @@ static void defaultBlob(ConfigBlob* b) {
   configBlobInit(b, &d);
 }
 
-// ---- NVS helpers (every write goes through the flash gate) ---------------------
+// NVS helpers (every write goes through the flash gate)
 static void keepAlive(void) {
   if (s_task != NULL && xTaskGetCurrentTaskHandle() == s_task) {
     progressMark(TASK_ID_CONFIGURATION);
@@ -148,7 +147,6 @@ static bool storeConfig(const ConfigBlob* next) {
 
 static void publish(void) { xQueueOverwrite(s_applied, &s_current); }
 
-// ---- Requests -------------------------------------------------------------------
 static void reply(const ConfigRequest* req, ProtocolError error, uint16_t cfgRev) {
   if (req->reply == NULL) return;
   ConfigResult r;
@@ -318,7 +316,7 @@ static void handle(const ConfigRequest* req) {
   }
 }
 
-// ---- Housekeeping ---------------------------------------------------------------
+// Housekeeping
 static void maybeWriteBaseline(MonoMs now) {
   portENTER_CRITICAL(&s_mux);
   const bool pending = s_offerPending;
@@ -368,7 +366,6 @@ static void configTask(void* arg) {
   }
 }
 
-// ---- Public API --------------------------------------------------------------------
 bool configurationInit(void) {
   if (s_task != NULL) return true;
   s_applied = xQueueCreateStatic(1, sizeof(ConfigBlob), s_appliedStorage, &s_appliedControl);

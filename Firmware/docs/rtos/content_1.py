@@ -39,7 +39,6 @@ def toc_page(toc):
     return [Paragraph("Contents", S["h1"]), Spacer(1, 4), toc, PageBreak()]
 
 
-# ---------------------------------------------------------------- 1
 def about():
     s = [H1("1. The design on one page", "r1")]
     s.append(short(
@@ -73,7 +72,6 @@ def about():
     return s
 
 
-# ---------------------------------------------------------------- 2
 def primer():
     s = [H1("2. FreeRTOS on the ESP32-S3 – what you need to know", "r2")]
     s.append(short(
@@ -155,7 +153,6 @@ def primer():
     return s
 
 
-# ---------------------------------------------------------------- 3
 def platform():
     s = [H1("3. Platform facts this design relies on", "r3")]
     s.append(short(
@@ -190,7 +187,6 @@ def platform():
     return s
 
 
-# ---------------------------------------------------------------- 4
 def tasks():
     s = [H1("4. Task inventory", "r4")]
     s.append(short(
@@ -231,7 +227,6 @@ def tasks():
     return s
 
 
-# ---------------------------------------------------------------- 5
 def boot():
     s = [H1("5. Boot sequence", "r5")]
     s.append(short(

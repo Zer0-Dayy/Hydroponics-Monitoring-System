@@ -8,7 +8,6 @@ import diagrams as AD  # noqa: E402  (Rev 3 figures reused for the WP9 preview)
 from reportlab.platypus import CondPageBreak
 
 
-# ---------------------------------------------------------------- 10
 def timing():
     s = [H1("10. Timing, latency and CPU load", "r10")]
     s.append(short(
@@ -44,7 +43,6 @@ def timing():
     return s
 
 
-# ---------------------------------------------------------------- 11
 def diagnostics():
     s = [H1("11. Logging, supervision and watchdogs (WP10)", "r11")]
     s.append(short(
@@ -86,7 +84,6 @@ def diagnostics():
     return s
 
 
-# ---------------------------------------------------------------- 12
 def memory():
     s = [H1("12. Memory", "r12")]
     s.append(short(
@@ -110,7 +107,6 @@ def memory():
     return s
 
 
-# ---------------------------------------------------------------- 13
 def failures():
     s = [H1("13. Failure behaviour", "r13")]
     s.append(short("Every failure has a defined, bounded behaviour: mark the data, keep sensing and Safety running, report, retry later; reset only as a last resort with the reason logged (§18)."))
@@ -132,7 +128,6 @@ def failures():
     return s
 
 
-# ---------------------------------------------------------------- 14
 def later():
     s = [H1("14. What changes in WP8 and WP9", "r14")]
     s.append(short(
@@ -158,7 +153,6 @@ def later():
     return s
 
 
-# ---------------------------------------------------------------- 15
 def implementation():
     s = [H1("15. Implementation plan and file map", "r15")]
     s.append(short("Four steps, each ending in a test: audit fixes, pure domain logic with host tests, the FreeRTOS services on target, then diagnostics. Frozen headers are not edited; new tunables go into a new, non-frozen header."))
@@ -193,7 +187,6 @@ def implementation():
     return s
 
 
-# ---------------------------------------------------------------- 16
 def acceptance():
     s = [H1("16. How we prove it works", "r16")]
     s.append(short("Host tests prove the logic with injected time; bench runs prove the timing and the relay on real hardware. Each line maps to a row of the §19 acceptance table."))
@@ -218,7 +211,6 @@ def acceptance():
     return s
 
 
-# ---------------------------------------------------------------- 17
 def team_rules():
     s = [H1("17. Rules for everyone writing firmware", "r17")]
     s.append(short("A checklist for code review. Breaking one of these is a design change, discussed first – not a shortcut."))

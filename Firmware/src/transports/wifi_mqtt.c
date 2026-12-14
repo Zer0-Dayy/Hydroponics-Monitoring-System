@@ -98,7 +98,6 @@ static WifiState currentState(void) {
   return state;
 }
 
-// ---- Station ------------------------------------------------------------------------------
 static void teardown(void) { wifiLanDisconnect(); }
 
 static void startAttempt(MonoMs now) {

@@ -1,10 +1,4 @@
-// Absolute-deadline job table for the acquisition engine (§9). Pure C.
-// Work package WP7 (Stage 4). Host-tested; the acquisition task only calls it.
-//
-// Each job has a period and an absolute next deadline on the monotonic clock.
-// A job that runs late keeps its grid: the next deadline is the first grid
-// point after `now`. Missed grid points are counted as skipped and are never
-// replayed in a burst ("skip, never catch up").
+// Late jobs keep their absolute schedule. Count missed deadlines without replaying them.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

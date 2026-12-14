@@ -1,31 +1,7 @@
-// Configuration: validated commands, versioned config, sole NVS writer.
-// Work package WP8 (Stage 5). Architecture §17; RTOS §14.1.
-//
-// NVS namespace "hydro":
-//   cfg_a / cfg_b  ConfigBlob A/B slots; boot loads the newest valid one
-//                  (schema 1 slots are migrated: the sensor mask survives)
-//   wifi           ConfigWifi (credentials; never logged, never sent back)
-//   sgp_base       SGP30 baseline (co2eq, tvoc), written at most hourly
-//   rst_hist       last 8 reset reasons, written once ~30 s after boot
-//
-// configurationInit() loads and PUBLISHES the applied configuration before it
-// returns, so Safety and acquisition (started next) read it on their first
-// pass. If NVS fails, the compiled defaults (all sensors on) are published.
-//
-// The LAN link and its "lan_tok" key are gone (the app link is Bluetooth
-// only); a left-over lan_tok is erased once at boot.
-//
-// Calibration (Calibration page): set_calibration fits the points sent by the
-// app (domain/calibration), refuses an implausible fit (bad_fit) or a sensor
-// whose alarm rule is latched / active, stores the fit with its CAL_BIT_* set
-// so the boot refresh keeps it, and waits until acquisition has applied it.
-// reset_calibration restores the compiled default and clears the bit.
-//
-// Requests come through an 8-entry queue (CFG_COMMAND_QUEUE_LEN) from the
-// transports; a full queue is reported as busy, never as success (§11). The
-// Configuration task checks expiry and session before touching flash, writes
-// the inactive slot, publishes, waits (bounded) until acquisition has applied
-// the new revision, then replies with the actual outcome.
+// Sole NVS writer. Boot publishes the applied configuration before acquisition starts.
+// The hydro namespace stores cfg_a/cfg_b, wifi, sgp_base and rst_hist. Boot erases legacy lan_tok.
+// Requests are checked for expiry and connection generation before flash writes.
+// A successful sensor configuration reply confirms that acquisition applied the new revision.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

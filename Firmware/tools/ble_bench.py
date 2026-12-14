@@ -1,19 +1,11 @@
-"""Configuration bench over BLE, driven by the desktop app's own BleLink.
+"""Test BLE configuration persistence. Close the desktop app first.
 
-No pairing or passkey is needed (open link, firmware 0.11.0+). Close the app
-first: the ESP takes one client at a time. From Firmware/, use the app's virtual environment:
-
-  APP=../BluetoothControlApp
+From Firmware, set APP=../BluetoothControlApp and run:
   "$APP/.venv/bin/python" tools/ble_bench.py "$APP" before
-  (reboot the ESP)
+  # Reboot the ESP32.
   "$APP/.venv/bin/python" tools/ble_bench.py "$APP" after
-  "$APP/.venv/bin/python" tools/ble_bench.py "$APP" stream 90   # keep a link streaming (radio-load tests)
 
-before: switch TDS off, store test Wi-Fi credentials, send a bad latch
-        reset, repeat a no-op change. (The LAN token steps went with the LAN
-        link, 28 Oct 2026.)
-after:  check that all of it survived the reboot, then restore (TDS on,
-        Wi-Fi forgotten).
+Use stream 90 instead of before or after to keep the BLE link active for 90 seconds.
 """
 import asyncio
 import json

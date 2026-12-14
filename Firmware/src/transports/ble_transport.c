@@ -49,12 +49,12 @@ void* bleTransportTaskHandle(void) { return 0; }
 #define BLE_PENDING_LIMIT_MS (BLE_COMMAND_TTL_MS + 5000u)  // a reply that never came frees its slot
 #define BLE_STATS_LOG_MS 60000u
 
-// ---- RX: filled by the NimBLE host callback, drained by this task ----------------
+// RX: filled by the NimBLE host callback, drained by this task
 static StaticStreamBuffer_t s_rxStruct;
 static uint8_t s_rxStorage[BLE_RX_BYTES + 1];
 static StreamBufferHandle_t s_rx;
 
-// ---- Task and buffers (static: never on the 6 KB stack) ---------------------------
+// Task and buffers (static: never on the 6 KB stack)
 static StaticTask_t s_tcb;
 static StackType_t s_stack[6 * 1024];  // cfgTaskSpec(TASK_ID_BLE_TRANSPORT)->stackBytes
 static TaskHandle_t s_task = NULL;
@@ -79,7 +79,7 @@ static BleTransportStats s_stats;
     portEXIT_CRITICAL(&s_statsMux);  \
   } while (0)
 
-// ---- Commands in flight ----------------------------------------------------------
+// Commands in flight
 // Configuration and Safety answer from their own tasks; their callbacks only
 // copy the outcome into s_results. The tag is slot | sequence << 8, so a late
 // reply can never be matched to a slot that was freed and reused.
@@ -148,7 +148,7 @@ static void onSafetyResult(uint32_t tag, SafetyCommandOutcome outcome, void* ctx
 
 static uint32_t sessionNow(void) { return bleGattGeneration(); }
 
-// ---- Sending ---------------------------------------------------------------------------
+// Sending
 // Header + payload already in s_frame. Sent in MTU-sized chunks. A frame not
 // started yet may be dropped (telemetry does not wait: the next frame
 // replaces it). Once its first chunk is out, the frame must finish: the
@@ -209,7 +209,7 @@ static void sendBusy(const char* id, uint32_t generation) {
   sendResultFrame(protocolEncodeResultBusy(id, payload(), FRAME_MAX_PAYLOAD), generation);
 }
 
-// ---- State and telemetry -----------------------------------------------------------
+// State and telemetry
 static void publishState(bool notify, uint32_t generation) {
   const size_t len = transportEncodeState(&s_scratch, "ble", payload(), FRAME_MAX_PAYLOAD);
   if (len == 0 || !frameWriteHeader(s_frame, len)) return;
@@ -223,7 +223,6 @@ static void publishTelemetry(uint32_t generation) {
   if (!sendFrame(BLE_CHANNEL_TELEMETRY, len, generation)) STATS_ADD(telemetryDropped, 1);
 }
 
-// ---- Commands -------------------------------------------------------------------------
 static int claimSlot(const Command* cmd, uint32_t generation) {
   for (int i = 0; i < BLE_PENDING; ++i) {
     if (s_pending[i].used) continue;
@@ -483,7 +482,6 @@ static void logStats(void) {
             (unsigned long)t.maxSendMs, (unsigned long)g.notifyFailures);
 }
 
-// ---- Task ------------------------------------------------------------------------------
 static void bleTask(void* arg) {
   (void)arg;
   if (esp_task_wdt_add(NULL) != ESP_OK) logPrintf(LOG_LEVEL_ERROR, "ble: task watchdog add failed");

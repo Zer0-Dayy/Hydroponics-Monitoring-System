@@ -1,7 +1,4 @@
-// DS18B20 scratchpad decoding and 1-Wire CRC (WP2). Pure C, host-tested.
-// Datasheet: Maxim DS18B20 (local copy in Electrical System Study/Datasheets/
-// DS18B20.pdf): Figure 9 (memory map), Figure 10 (configuration register),
-// Table 1 (temperature format), "CRC Generation".
+// DS18B20 datasheet: scratchpad (Fig. 9), configuration (Fig. 10), temperature (Table 1).
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

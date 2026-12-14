@@ -1,10 +1,5 @@
-// Control policy: grow-lamp thresholds and alarm rules (Stage 4, WP7).
-// NOT a frozen contract: these are placeholders to be replaced by measured /
-// commissioned values. Pure C (no Arduino headers).
-//
-// Lamp: values from the test_lamp bench (README "Lamp relay bring-up"). Set
-// POLICY_LAMP_OFF_ABOVE_MV above the "night + lamp ON" reading measured at the
-// final sensor position, or the lamp will switch itself off.
+// Set the lamp's off threshold above the reading at night with the lamp on.
+// Commission alarm limits against measurements before enabling them.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -41,14 +36,8 @@
 // cal_capture uses a reading at most this old (2 frames + slack).
 #define POLICY_CAL_CAPTURE_MAX_AGE_MS ((uint32_t)5000)
 
-// WP9 low-power mode (services/power_coordinator.h). 1 = losing the external
-// 5 V moves sensing to the low-power worker (3.3 V sensors only) and switches
-// Wi-Fi off. 0 = kill switch: report the sense level only, change nothing.
-// OFF until the WP9 bench check (README "Low-power mode (WP9)"): the code
-// has not run on hardware, and GPIO8 has no pull, so without the sense
-// divider wired the board would boot into low power or flap. Architecture
-// §19: do not activate transitions before the sense input and rail behaviour
-// are verified. Set 1 for that bench check.
+// A lost 5 V rail can switch acquisition to retained sensors and turn off Wi-Fi.
+// Enable only after validating the wired sense input and rail transitions on the bench.
 #define POLICY_POWER_TRANSITIONS_ENABLED 0
 
 // Retry interval for a driver whose init() failed (§18: bounded, no loop).

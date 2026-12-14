@@ -1,11 +1,5 @@
-// Safety: latched alarms, interlocks, sole relay-output owner.
-// Work package WP7 (Stage 4). Architecture §11, §12; decisions in
-// domain/safety_core (host-tested). This file only waits, copies and writes.
-//
-// Task: core 1, priority 6 (cfgTaskSpec(TASK_ID_SAFETY); core 1 since the D14
-// radio-load test, away from the Wi-Fi/BLE/TCP-IP tasks on core 0). Wakes on an alarm
-// event or every CFG_SAFETY_HEALTH_CHECK_MS. Never waits on network I/O,
-// NVS or a mutex. Grow-lamp auto control follows POLICY_LAMP_AUTO_ENABLED.
+// Safety alone drives the relay. It runs on core 1 away from the radio tasks
+// and wakes for an alarm event or its periodic health check.
 #pragma once
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -44,7 +38,7 @@ bool safetyStatusPeek(SafetyStatus* out);
 // For Supervisor's stack check. NULL before safetyInit().
 TaskHandle_t safetyTaskHandle(void);
 
-// ---- WP8: bounded remote commands (§12 step 4) ------------------------------
+// WP8: bounded remote commands (§12 step 4)
 // The outcome is reported from the Safety task after the step that handled
 // the command: the callback must copy and return at once.
 typedef void (*SafetyReplyFn)(uint32_t tag, SafetyCommandOutcome outcome, void* ctx);
@@ -56,7 +50,7 @@ typedef void (*SafetyReplyFn)(uint32_t tag, SafetyCommandOutcome outcome, void* 
 bool safetySubmitCommand(const SafetyCommand* command, uint32_t session, uint32_t (*sessionNow)(void),
                          SafetyReplyFn reply, void* ctx);
 
-// ---- WP8: alarm event journal (§11) -----------------------------------------
+// WP8: alarm event journal (§11)
 // TRIP / CLEAR / reset events with independent reader cursors (BLE, LAN).
 // Zero wait, any task. A new cursor sees only events appended after it.
 void safetyJournalCursorInit(JournalCursor* cursor);

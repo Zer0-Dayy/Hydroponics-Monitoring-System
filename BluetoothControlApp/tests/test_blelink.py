@@ -39,7 +39,7 @@ def test_lost_link_closes_client_and_clears_cut_frame():
         fresh = FakeClient()
         link.client = link.listening = fresh
         link.connected = True
-        link._notification(fresh, TELEMETRY_UUID, whole)  # the next frame decodes on its own
+        link._notification(fresh, TELEMETRY_UUID, whole)
         assert messages == [{"v": 2, "type": "telemetry", "m": {}}]
 
     asyncio.run(run())
@@ -52,8 +52,8 @@ def test_old_session_notifications_and_callbacks_are_ignored():
         old, current = FakeClient(), FakeClient()
         link.client = link.listening = current
         link.connected = True
-        link._notification(old, STATE_UUID, frame({"type": "state"})[:4])  # stale half frame
-        link._disconnected(old)  # late callback from the old client
+        link._notification(old, STATE_UUID, frame({"type": "state"})[:4])
+        link._disconnected(old)
         assert link.connected and reasons == [] and messages == []
         link._notification(current, STATE_UUID, frame({"type": "state"}))
         assert messages == [{"v": 2, "type": "state"}]
@@ -119,11 +119,11 @@ def test_connect_needs_no_passkey_and_clears_a_stale_os_pairing(monkeypatch):
         link = BleLink(lambda _l, m: messages.append(m), lambda *_: None)
         await link.connect(Target("ble", "Hydro-ESP1", "AA:BB:CC:DD:EE:FF"))
         client = ConnectingClient.made[0]
-        assert calls == ["AA:BB:CC:DD:EE:FF"]  # the OS pairing check runs before every connect
+        assert calls == ["AA:BB:CC:DD:EE:FF"]
         assert client.kwargs["pair"] is False
         assert client.kwargs["winrt"] == {"use_cached_services": False}
         assert client.notifies == [STATE_UUID, TELEMETRY_UUID, RESULT_UUID]
-        assert client.reads == [STATE_UUID]  # no authentication read any more
+        assert client.reads == [STATE_UUID]
         assert link.connected and messages == [{"v": 2, "type": "state"}]
 
     asyncio.run(run())

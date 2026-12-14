@@ -1,37 +1,7 @@
-// Power-mode state machine and acquisition lease decisions (§13, §14).
-// Pure C, host-tested. Work package WP9 (Stage 6).
-//
-// PowerCoordinator (services/power_coordinator.c) feeds it the external-power
-// sense level, the rail validity and the acknowledgements, once per tick, and
-// executes the actions it returns. It never touches hardware itself.
-//
-//   NORMAL --(power low for lossDebounceMs)--> TRANSITION_TO_LOW:
-//       quiesce the normal worker, stop Wi-Fi;
-//       on RELEASED(gen): grant the low-power worker (3.3 V sensors only);
-//       when Wi-Fi reports its radio off: LOW_POWER.
-//   LOW_POWER --(power high for returnStableMs)--> TRANSITION_TO_NORMAL:
-//       quiesce the low-power worker;
-//       on RELEASED(gen): restore the 5 V rail, grant the normal worker (all
-//       sensors), start Wi-Fi: NORMAL.
-//       Power lost again before the grant aborts the return (back to the
-//       low-power path).
-//   A missing RELEASED after ackTimeoutMs, or Wi-Fi not off after
-//   networkAckTimeoutMs, reports DEGRADED. The machine keeps waiting: it never
-//   grants a second owner while the first has not released (§14), and moves
-//   on as soon as the late acknowledgement arrives.
-//
-// Rail validity: the ISR invalidates the rail on every sense edge (also a
-// short glitch). In NORMAL the machine restores it after returnStableMs of
-// stable power. Stability is measured from the newest rail epoch: an edge the
-// ISR saw but this machine did not sample (a LOW-HIGH pulse between two ticks)
-// still restarts the timer, and so does a muted ISR (edges unobservable). The
-// restore names the epoch it was decided on, so a newer edge is never
-// acknowledged by mistake. Boot: power present -> normal worker, rail restored once
-// stable; power absent -> conservative low-power path.
-//
-// transitionsEnabled = false (POLICY_POWER_TRANSITIONS_ENABLED 0): the normal
-// worker keeps every sensor, the rail is kept valid and the mode only reports
-// the debounced sense level (NORMAL / LOW_POWER), nothing is switched.
+// Require the owner's release before granting the other acquisition worker.
+// A missing acknowledgement reports DEGRADED and keeps waiting. Restores name the observed
+// rail epoch so a newer edge cannot be acknowledged by mistake.
+// With transitions disabled, keep all sensors on AcqNormal and report the debounced sense level.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

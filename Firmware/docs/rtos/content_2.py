@@ -4,7 +4,6 @@ import figs as G
 from reportlab.platypus import CondPageBreak
 
 
-# ---------------------------------------------------------------- 6
 def acquisition():
     s = [H1("6. The acquisition engine (AcqNormal)", "r6")]
     s.append(short(
@@ -90,7 +89,6 @@ def acquisition():
     return s
 
 
-# ---------------------------------------------------------------- 7
 def safety():
     s = [H1("7. Safety and the grow-lamp relay", "r7")]
     s.append(short(
@@ -180,7 +178,6 @@ def safety():
     return s
 
 
-# ---------------------------------------------------------------- 8
 def channels():
     s = [H1("8. Channels between tasks", "r8")]
     s.append(short(
@@ -209,7 +206,6 @@ def channels():
     return s
 
 
-# ---------------------------------------------------------------- 9
 def interrupts():
     s = [H1("9. Interrupts", "r9")]
     s.append(short(

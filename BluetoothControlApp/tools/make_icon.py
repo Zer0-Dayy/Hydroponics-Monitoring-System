@@ -1,18 +1,6 @@
-"""Builds the app icons from assets/source-icon.webp (needs Pillow).
+"""Generate PNG and ICO icons from assets/source-icon.webp using Pillow.
 
-The source already has the look the app uses: a transparent background, a
-white ring and the green plant. Only the ring and the plant are opaque; the
-inside of the ring is transparent too, so the taskbar colour shows through.
-This script keeps the source's own colours and alpha, snaps the WebP's
-near-opaque alpha (253-254) to fully opaque, drops the near-invisible
-compression haze, crops to the ring, centres it on a transparent square and
-writes:
-
-  assets/AppIcon.png          512 px (Flet window icon on Linux, packaging)
-  assets/AppIcon.ico          16-256 px (Windows window, taskbar and .exe)
-  assets/AppIcon-<n>.png      48 / 128 / 256 px (Linux .desktop, top bar)
-
-Run from the app folder:  python tools/make_icon.py
+Run from the app directory with python tools/make_icon.py.
 """
 
 from pathlib import Path

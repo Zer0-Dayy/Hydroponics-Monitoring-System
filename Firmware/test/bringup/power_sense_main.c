@@ -141,7 +141,7 @@ static uint16_t adcReadMv(void) {
   return (uint16_t)esp_adc_cal_raw_to_voltage((uint32_t)raw, &s_cal);
 }
 
-// ---- sampler (core 0): 1 kHz ADC + GPIO level --------------------------------
+// sampler (core 0): 1 kHz ADC + GPIO level
 static void samplerTask(void* arg) {
   (void)arg;
   TickType_t lastWake = xTaskGetTickCount();
@@ -161,7 +161,7 @@ static void samplerTask(void* arg) {
   }
 }
 
-// ---- analysis helpers (analyzer task only) ------------------------------------
+// analysis helpers (analyzer task only)
 static const Sample* sampleAt(uint32_t index) {
   return &s_samples[index & (PS_SAMPLE_RING - 1u)];
 }
@@ -439,7 +439,7 @@ static void handleKeys(void) {
   }
 }
 
-// ---- analyzer (core 1): groups edges + ADC into transitions -------------------
+// analyzer (core 1): groups edges + ADC into transitions
 static void analyzerTask(void* arg) {
   (void)arg;
   bool active = false;

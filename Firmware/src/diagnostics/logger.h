@@ -1,11 +1,5 @@
-// Logger: bounded queue to the serial console, drop-and-count, never blocks
-// callers. Work package WP10 (Stage 4). Architecture §9, §16.
-//
-// logPrintf() formats into a fixed record (LOG_TEXT_LEN, longer text is cut)
-// and sends it with a zero timeout. The SerialLogger task (core 1, priority
-// 1) prints it, so it only runs while acquisition is Blocked. Before the task
-// exists (and in bring-up builds, which never call logInit()) logPrintf()
-// prints directly. Never call it from an ISR.
+// Nonblocking serial queue after logInit(). Records exceeding LOG_TEXT_LEN are truncated.
+// Before initialization or in bring-up builds, logPrintf() writes directly. Task context only.
 #pragma once
 #include <stdint.h>
 

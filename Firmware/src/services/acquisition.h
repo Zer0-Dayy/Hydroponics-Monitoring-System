@@ -1,31 +1,7 @@
-// Acquisition engine: the one serial owner of all sensor buses.
-// Work package WP7 (Stage 4). Architecture §6, §7, §9, §12.
-//
-// Stage 4 (decision D15) had ONE worker, AcqNormal (core 1, priority 4), owning
-// every driver and bus. It runs an absolute-deadline schedule (1 s frame +
-// BME280 every 250 ms, domain/schedule), stamps each completed reading,
-// evaluates the alarm rules for it, submits TRIP/CLEAR to Safety at once and
-// publishes the snapshot after every completed reading and at each frame.
-//
-// WP9 (§14): two workers share the drivers and the schedule, and only the
-// lease holder runs. AcqNormal (core 1) holds it with external power and runs
-// every sensor; AcqLowPower (core 0) holds it in low power and runs only the
-// 3.3 V sensors (ACQ_LOW_POWER_SENSORS). PowerCoordinator moves the lease:
-//   acquisitionRequestQuiesce(gen)  the holder stops at its next pass
-//                                   boundary, cancels pending steps, makes the
-//                                   5 V interfaces safe if the rail is down
-//                                   (preparePowerOff: HC-SR04 TRIG low), leaves
-//                                   the task watchdog and releases;
-//   acquisitionReleasedGeneration() the acknowledgement;
-//   acquisitionGrant(worker, gen, allowed)  the next holder joins the
-//                                   watchdog, restarts the schedule and applies
-//                                   the configuration limited to `allowed`.
-// A sensor outside `allowed` publishes UNPOWERED; when it comes back it is
-// initialised again and shows WARMING until its first result.
-// Rail gating (§14): a 5 V sensor (HC-SR04, pH, TDS) starts only while the
-// rail is valid and its result is kept only if the rail is still valid with
-// the same epoch at the end; otherwise it is published UNPOWERED.
-// HALs begin in AcqNormal on core 1 (the GPIO ISR service is installed there).
+// Only the lease holder accesses the buses. External power uses AcqNormal on core 1.
+// In low power AcqLowPower on core 0 reads retained 3.3 V sensors.
+// PowerCoordinator moves the lease only after quiesce and release. A rail epoch change invalidates in-flight 5 V readings.
+// AcqNormal installs the GPIO ISR service on core 1.
 #pragma once
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>

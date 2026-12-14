@@ -1,5 +1,4 @@
-// Exponential retry backoff with jitter (§17: 1, 2, 4, 8 s ... up to 60 s).
-// Pure C; the caller supplies the random number. WP8 (Wi-Fi reconnect).
+// Retry delay uses caller-supplied jitter.
 #pragma once
 #include <stdint.h>
 

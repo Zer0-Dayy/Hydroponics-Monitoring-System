@@ -1,15 +1,6 @@
-// 1-Wire bus adapter (HAL). Work package WP2 (with DS18B20).
-// Externally powered DS18B20 on BOARD_PIN_ONE_WIRE (4.7 kOhm pull-up).
-//
-// Bit-banged, open-drain GPIO (the pin only pulls low; the pull-up drives
-// high). Standard-speed timing from the DS18B20 datasheet (slot 70 us).
-// Each time slot runs with interrupts off on this core for at most ~70 us;
-// the reset's 480 us low phase runs with interrupts on.
-// Worst-case blocking: reset ~1 ms, one byte ~0.6 ms, search ~15 ms.
-// No parasite power: there is no strong pull-up.
-// WP7: do not run a 1-Wire transaction on the core that services the HC-SR04
-// echo ISR while an echo is in flight - a masked edge is timestamped late
-// (up to ~70 us, ~1 cm).
+// Standard-speed open-drain 1-Wire with a 4.7 kΩ external pull-up. External power only.
+// Interrupts stay masked for at most ~70 µs per slot. Reset takes ~1 ms, a byte ~0.6 ms and search ~15 ms.
+// Keep these slots off the core receiving a pending sonar echo to avoid timestamp error.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

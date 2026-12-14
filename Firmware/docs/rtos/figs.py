@@ -32,7 +32,7 @@ def task_row(d, x, y, w, name, sub, kind, h=22):
     text(d, x + 8, y + 4, sub, 6.4, "UI", GREY)
 
 
-# ------------------------------------------------------------------ Figure: tasks per core
+# Figure: tasks per core
 def cores():
     W, H = CW, 368
     d = Drawing(W, H)
@@ -79,7 +79,7 @@ def cores():
     return d
 
 
-# ------------------------------------------------------------------ Figure: boot sequence
+# Figure: boot sequence
 def boot():
     W, H = CW, 300
     d = Drawing(W, H)
@@ -115,7 +115,7 @@ def boot():
     return d
 
 
-# ------------------------------------------------------------------ Figure: one-second frame (planned)
+# Figure: one-second frame (planned)
 def frame():
     W, H = CW, 262
     d = Drawing(W, H)
@@ -176,7 +176,7 @@ def frame():
     return d
 
 
-# ------------------------------------------------------------------ Figure: DriverRun state machine
+# Figure: DriverRun state machine
 def driverrun():
     W, H = CW, 205
     d = Drawing(W, H)
@@ -210,7 +210,7 @@ def driverrun():
     return d
 
 
-# ------------------------------------------------------------------ Figure: acquisition worker loop
+# Figure: acquisition worker loop
 def acq_loop():
     W, H = CW, 330
     d = Drawing(W, H)
@@ -253,7 +253,7 @@ def acq_loop():
     return d
 
 
-# ------------------------------------------------------------------ Figure: Safety wake loop
+# Figure: Safety wake loop
 def safety_loop():
     W, H = CW, 236
     d = Drawing(W, H)
@@ -286,7 +286,7 @@ def safety_loop():
     return d
 
 
-# ------------------------------------------------------------------ Figure: Stage 4 channels
+# Figure: Stage 4 channels
 def channels():
     W, H = CW, 250
     d = Drawing(W, H)
@@ -326,7 +326,7 @@ def channels():
     return d
 
 
-# ------------------------------------------------------------------ Figure: per-core timeline for an alarm
+# Figure: per-core timeline for an alarm
 def core_timeline():
     W, H = CW, 176
     d = Drawing(W, H)
@@ -368,7 +368,7 @@ def core_timeline():
     return d
 
 
-# ------------------------------------------------------------------ Figure: lamp hysteresis and dwell
+# Figure: lamp hysteresis and dwell
 def lamp():
     W, H = CW, 196
     d = Drawing(W, H)
@@ -408,7 +408,7 @@ def lamp():
     return d
 
 
-# ------------------------------------------------------------------ Figure: who feeds which watchdog
+# Figure: who feeds which watchdog
 def watchdogs():
     W, H = CW, 196
     d = Drawing(W, H)

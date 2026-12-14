@@ -1,12 +1,5 @@
-// Wi-Fi station shim over the Arduino WiFi library (C++),
-// callable from C. Work package WP8 (Stage 8.4). Used only by the WifiMqtt
-// task (transports/wifi_mqtt.c), which is the sole Wi-Fi owner.
-//
-// The Arduino libraries keep netif and the default event loop initialised
-// exactly once (initialising them again from IDF calls would fail under
-// arduino-esp32 2.0.x). Credentials stay in RAM: WiFi.persistent(false) sets
-// WIFI_STORAGE_RAM, so the Wi-Fi driver never writes them to NVS.
-// Compiled only with -D FW_ENABLE_WIFI.
+// WifiMqtt owns this Arduino station interface. Arduino initializes netif and the event loop.
+// WiFi.persistent(false) keeps the station driver's credentials in RAM.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

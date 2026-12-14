@@ -1,11 +1,4 @@
-// Length-prefixed frame reassembly (FirmwareContract.md v2, §17). Pure C.
-// Work package WP8 (Stage 5). Shared by the BLE and LAN transports.
-//
-// Every frame is a 2-byte little-endian payload length followed by that many
-// bytes of UTF-8 JSON. Transport packets may split or merge frames, so the
-// receiver feeds whatever arrives and takes complete payloads out one by one.
-// A length of 0 or above FRAME_MAX_PAYLOAD is a protocol error: the buffer is
-// dropped (the caller decides whether to disconnect).
+// BLE frames contain a 2-byte little-endian payload length followed by UTF-8 JSON.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

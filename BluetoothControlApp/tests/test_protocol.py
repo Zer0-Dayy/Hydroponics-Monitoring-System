@@ -46,8 +46,8 @@ def test_parse_telemetry_validates_entries():
                "cal_rev": 0},
         "tds": {"value": None, "unit": "ppm", "health": "STALE", "age_ms": 9120, "seq": 3, "q": 0, "cal_rev": 1},
         "tvoc": {"value": "12", "unit": "ppb", "health": "OK", "age_ms": 10, "seq": 1},  # string value -> null
-        "co2eq": {"value": 5, "health": "MADE_UP", "seq": 1},                             # unknown health
-        "air_humidity": {"value": True, "health": "OK", "seq": -1},                       # bad seq
+        "co2eq": {"value": 5, "health": "MADE_UP", "seq": 1},
+        "air_humidity": {"value": True, "health": "OK", "seq": -1},
         "unknown_metric": {"value": 1, "health": "OK", "seq": 1},
     }})
     by_metric = {s["metric"]: s for s in samples}
@@ -155,13 +155,13 @@ def test_parse_diagnostics_keeps_valid_fields():
 
 def test_parse_diagnostics_drops_malformed_sections():
     bad = {**DIAGNOSTICS,
-           "cpu": [{"load": 140, "peak": 150}, {"load": 3, "peak": 4}],     # over 100 %
+           "cpu": [{"load": 140, "peak": 150}, {"load": 3, "peak": 4}],
            "heap": {"total": 1000, "free": 2000, "min": 10, "largest": 10},  # more free than total
            "psram": {"total": -1, "free": 0},
            "flash": {"app_partition": "big"},
            "stacks": [{"task": "Safety", "core": 1, "size": 3072, "free_min": 9999},  # clamped to the size
-                      {"task": "Ghost", "core": 7, "size": 1, "free_min": 0},        # no such core
-                      {"core": 0, "size": 1024, "free_min": 10},                    # no name
+                      {"task": "Ghost", "core": 7, "size": 1, "free_min": 0},
+                      {"core": 0, "size": 1024, "free_min": 10},
                       "junk"],
            "reset_reason": None}
     d = parse_diagnostics(bad)

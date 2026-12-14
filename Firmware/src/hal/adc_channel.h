@@ -1,9 +1,5 @@
-// ADC1 channel adapter (HAL). Work package WP3 (shared by light, pH and TDS).
-// ADC1 only: ADC2 conflicts with Wi-Fi (§3). Returns calibrated millivolts at
-// the ESP32 pin; divider recovery and units belong to domain/calibration.h.
-//
-// 12-bit, 11 dB attenuation (S3 usable range about 0-3100 mV), eFuse calibration.
-// Worst-case blocking: one conversion per read, well under 1 ms.
+// ADC1 avoids the ADC2 conflict with Wi-Fi. Each read takes one eFuse-calibrated conversion.
+// ESP32-S3 range is about 0–3100 mV at 11 dB.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

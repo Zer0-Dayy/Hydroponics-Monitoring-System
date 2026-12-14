@@ -1,11 +1,6 @@
-"""Lists every Bluetooth LE device in range, for when the app's scan finds no controller.
+"""List nearby BLE advertisements, including devices outside the app's service filter.
 
-Same bleak call as the app's scan (BleLink.scan_ble), without its service filter,
-so it tells apart a PC that cannot scan at all (an error is printed), a PC that
-scans but does not see the controller, and a controller that does advertise
-(marked "<-- controller").
-
-Run from the app folder:  python tools/ble_scan.py
+Run from the app directory with python tools/ble_scan.py.
 """
 
 import asyncio

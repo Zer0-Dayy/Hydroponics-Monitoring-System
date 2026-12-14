@@ -1,13 +1,5 @@
-// JSON encoders and command parser for contract v2 (FirmwareContract.md).
-// Pure C, no heap, no cJSON (the native test env has no ESP SDK). WP8.
-//
-// Encoders write the JSON payload only (no length header) into a JsonWriter
-// over a caller buffer. On overflow the writer stops and reports it; the
-// caller must not send a truncated frame.
-//
-// The parser accepts one flat command object with an optional flat "data"
-// object, validates every field the operation needs and ignores unknown keys.
-// Anything malformed is rejected before it can reach Configuration or Safety.
+// BLE v2 JSON payloads, without frame headers. Discard an encoding if the writer overflows.
+// Command data is flat. Unknown keys are ignored.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -24,7 +16,7 @@
 #define PROTOCOL_PASSWORD_MAX 63
 #define PROTOCOL_MAX_RULE_ID 15     // masks are 16 bits; Safety checks ruleCount
 
-// ---------------------------------------------------------------- writer
+// writer
 
 typedef struct JsonWriter {
   char* buf;
@@ -48,7 +40,7 @@ void jsonBitList(JsonWriter* w, uint16_t mask, uint8_t count);
 // Payload length, or 0 if the writer overflowed.
 static inline size_t jsonWriterLength(const JsonWriter* w) { return w->overflow ? 0 : w->len; }
 
-// ---------------------------------------------------------------- encoders
+// encoders
 
 typedef struct StateView {
   const char* node;
@@ -150,7 +142,7 @@ typedef struct DiagnosticsView {
 //  "stacks":[{"task","core","size","free_min"},..]}
 size_t protocolEncodeDiagnostics(const DiagnosticsView* v, char* buf, size_t cap);
 
-// ---------------------------------------------------------------- commands
+// commands
 
 typedef uint8_t CommandOp;
 enum {

@@ -33,7 +33,6 @@ void DeviceManager::updateDevices(const String& devicesJson) {
         return;
     }
 
-    // Build a map of devices intended for this ESP from the received JSON
     std::map<String, JsonObject> incoming;
     for (auto kv : doc.as<JsonObject>()) {
         JsonObject info = kv.value().as<JsonObject>();
@@ -41,7 +40,6 @@ void DeviceManager::updateDevices(const String& devicesJson) {
         incoming[info["name"].as<String>()] = info;
     }
 
-    // Remove devices no longer present in the config
     for (auto it = _devices.begin(); it != _devices.end(); ) {
         if (!incoming.count(it->first)) {
             delete it->second;
@@ -51,7 +49,6 @@ void DeviceManager::updateDevices(const String& devicesJson) {
         }
     }
 
-    // Update existing devices or add new ones
     for (const auto& kv : incoming) {
         const String&     name = kv.first;
         const JsonObject& info = kv.second;

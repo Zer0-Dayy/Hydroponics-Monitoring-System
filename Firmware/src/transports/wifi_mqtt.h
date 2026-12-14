@@ -1,23 +1,5 @@
-// WifiMqtt: sole Wi-Fi owner (station), never restarts sensing. Work package
-// WP8 (Stage 8.4). Architecture §17; FirmwareContract.md v2.
-//
-// Task "WifiMqtt" (cfgTaskSpec: core 0, priority 2, 6 KB):
-//   station   credentials from Configuration; connect, and on failure retry
-//             with exponential backoff 1, 2, 4 ... 60 s +/- 20 % jitter
-//             (domain/backoff). A credential change or forget restarts it at
-//             once. The Wi-Fi driver keeps nothing in NVS (WIFI_STORAGE_RAM).
-//   status    state / SSID / IP / RSSI for the State frame (the app shows it
-//             on its Wi-Fi page)
-//   WP9       wifiMqttRequestStop() disconnects and puts the radio in
-//             WIFI_OFF (low power); wifiMqttRadioOff() is the acknowledgement
-//             PowerCoordinator waits for. RequestStart() turns it back on and
-//             rejoins.
-// The app talks to the controller over Bluetooth only: the read-only LAN link
-// (TCP 47800 + mDNS) was removed after Stage 8.4. MQTT (server publishing) is
-// not in scope yet; the name is kept from the architecture's task table.
-//
-// Built only with -D FW_ENABLE_WIFI (production envs). Without it the task
-// does not exist and the status is always "unconfigured".
+// Owns Wi-Fi station provisioning and retry backoff. The desktop app uses BLE.
+// PowerCoordinator waits for wifiMqttRadioOff() before completing a low-power transition.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

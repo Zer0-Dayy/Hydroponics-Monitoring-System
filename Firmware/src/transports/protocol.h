@@ -1,9 +1,4 @@
-// Protocol adapters: snapshot -> JSON state/telemetry frames.
-// Work package WP8 (Stage 5). Architecture §17.
-//
-// The JSON itself is built in domain/protocol_codec (host-tested) and the
-// frames in transports/frames; never from acquisition or ISRs. Coordinate
-// schema changes with Protocol.py, Catalog.py and FirmwareContract.md in BluetoothControlApp/.
+// Keep the BLE schema in sync with BluetoothControlApp/FirmwareContract.md.
 #pragma once
 #include <stddef.h>
 

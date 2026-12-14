@@ -1,22 +1,5 @@
-// Supervisor: progress deadlines, counters, stack/heap health, every 1 s.
-// Work package WP10 (Stage 4). Architecture §16, §18.
-//
-// Core 0, priority 1: it only observes and reports. It never resets the task
-// watchdog for another task (AcqNormal and Safety reset it for themselves).
-//   every 1 s   progress age per watched task (warn once per stall episode,
-//               "progressing again" on recovery); loss/lateness counters
-//               (frame/BME280 late and skipped, guard timeouts, alarm detail
-//               overflow, log drops): one WARN line with the deltas
-//   every 10 s  stack high-water marks and internal heap: WARN when low
-//   every 60 s  the same as an INFO report
-//   every 5 s   status line: readings, lamp, counters, "health OK" or
-//               "DEGRADED <first cause>" for the last 5 s
-//   boot        reset reason (a TASK_WDT here means a watched task stalled)
-//
-// It also keeps the latest hardware figures for the app (get_diagnostics):
-// CPU load per core (every 1 s), heap, PSRAM and stacks (every 10 s), NVS
-// usage (every 60 s). The command only copies this snapshot: it never
-// measures anything itself.
+// Monitors task progress and keeps the hardware snapshot for get_diagnostics.
+// The Supervisor never feeds another task's watchdog.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

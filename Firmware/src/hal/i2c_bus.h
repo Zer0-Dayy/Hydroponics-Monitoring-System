@@ -1,10 +1,5 @@
-// I2C bus adapter (HAL). Work package WP1 (with BME280).
-// Single owner: only the acquisition lease holder calls it (§9).
-// Every transaction must have a bounded timeout; i2cBusRecover() performs a
-// limited stuck-bus recovery (§16), never a blocking retry loop.
-//
-// Worst-case blocking: I2C_BUS_TIMEOUT_MS per transaction (probe/writeReg/
-// readRegs/write/read); recover() ~0.2 ms of bit-banging plus one begin().
+// Used by the acquisition lease holder. Transactions are bounded by I2C_BUS_TIMEOUT_MS.
+// Recovery only clocks the bus when SDA is stuck low.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

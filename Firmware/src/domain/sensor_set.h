@@ -1,5 +1,5 @@
 // Fixed sensor set as the app sees it (FirmwareContract.md v2, "Sensors").
-// Pure C. Work package WP8 (Stage 5).
+// Pure C
 //
 // Sensors are fixed by the board (pins in board_profile.h). The app can only
 // enable or disable them; the enabled set is a SensorMask persisted by

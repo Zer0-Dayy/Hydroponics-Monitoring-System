@@ -1,17 +1,5 @@
-// Echo-pulse capture (HAL). Work package WP4 (with HC-SR04).
-// Use RMT or an audited edge-capture ISR - not pulseIn() (§2, §7).
-//
-// Implementation: CHANGE interrupt on ECHO + esp_timer microsecond timestamps
-// (decision WP4, Oct 2026). The ISR only records the two edges; the width is
-// read by pulseCapturePoll() from task context. Timestamps are the low 32 bits
-// of esp_timer_get_time(), so the ISR -> task handoff is single-word writes
-// (no lock) and widths are a modulo-2^32 subtraction (valid for ~71 min).
-// Accuracy does not depend on how often poll() is called. ISR latency jitter
-// is a few us (< 1 mm of distance).
-//
-// The timeout policy belongs to the caller (driver budget): this HAL never
-// gives up by itself. Cancel after a timeout so a late falling edge is never
-// credited to the next trigger.
+// The ECHO edge ISR latches the low 32 bits of esp_timer_get_time().
+// Width uses unsigned subtraction. The caller owns the timeout and must cancel a late ping.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

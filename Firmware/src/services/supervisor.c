@@ -33,7 +33,7 @@ static Snapshot s_snap;  // static: 584 B does not belong on a 3 KiB stack
 static SupervisorDiagnostics s_diag;
 static portMUX_TYPE s_diagLock = portMUX_INITIALIZER_UNLOCKED;
 
-// ---- Progress deadlines (§18) ---------------------------------------------------
+// Progress deadlines (§18)
 typedef struct Watched {
   TaskId id;
   const char* name;
@@ -89,7 +89,7 @@ static void checkProgress(MonoMs now) {
   }
 }
 
-// ---- Counters: warn when a loss / lateness counter goes up ------------------------
+// Counters: warn when a loss / lateness counter goes up
 typedef struct Counters {
   uint32_t frameLate, frameSkipped, bmeLate, bmeSkipped, guard, alarmOverflow, logDrops;
 } Counters;
@@ -139,7 +139,7 @@ static void checkCounters(void) {
   }
 }
 
-// ---- Stacks and heap ------------------------------------------------------------------
+// Stacks and heap
 static uint32_t stackFree(TaskHandle_t t) {
   // ESP-IDF: StackType_t is a byte, so the high-water mark is in bytes.
   return t != NULL ? (uint32_t)uxTaskGetStackHighWaterMark(t) : 0;
@@ -196,7 +196,7 @@ static void checkMemory(bool report) {
   }
 }
 
-// ---- Diagnostics snapshot (get_diagnostics) -------------------------------------------
+// Diagnostics snapshot (get_diagnostics)
 static void sampleCpu(void) {
   CpuLoad load[CPU_LOAD_CORES];
   if (!cpuLoadSample(load)) return;
@@ -222,7 +222,7 @@ void supervisorGetDiagnostics(SupervisorDiagnostics* out) {
   taskEXIT_CRITICAL(&s_diagLock);
 }
 
-// ---- Status line ------------------------------------------------------------------------
+// Status line
 static const char* resetReasonName(esp_reset_reason_t r) {
   switch (r) {
     case ESP_RST_POWERON: return "POWERON";

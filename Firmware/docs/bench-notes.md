@@ -634,23 +634,22 @@ The app's Dashboard shows a "Controller hardware" section through the
   table, never a flash write) and the app partition size (once at boot).
   BleTransport copies the snapshot into a static view and encodes it into its
   existing `s_data` buffer (worst case checked < 1536 B by a native test).
-- **CPU load per core** (`diagnostics/cpu_load.c`): FreeRTOS run-time stats are
-  off in the Arduino prebuilt sdkconfig, so each core's idle hook executes the
-  WAITI itself, counts the halted cycles and returns `false` so IDF does not
-  halt again. The cores sleep exactly as before; nothing busy-waits. Supervisor
-  turns the counts into load % every second and keeps a 60 s peak.
+- **CPU load per core** is the share of time outside the FreeRTOS idle task.
+  The sampler records task switches, including when an interrupt wakes a
+  higher-priority task. It reports a sample about every second and a rolling
+  60-second peak. Interrupt time is assigned to the task it interrupts.
 - **Not included:** chip temperature. On IDF 4.4 the ESP32-S3 temperature
   sensor shares the SAR hardware with the ADC that reads pH, TDS and light, and
   `temperatureRead()` reconfigures it on every call. Add it only after a bench
   check that those readings are not disturbed.
 - **No frozen header changed** (`app_config.h` is only read for the task names,
   cores and stack sizes).
-- **Bench checks to run on the board:** compare the Dashboard heap and stack
-  figures with the serial `sup: stack B ... | heap ...` lines. At rest, the CPU
-  load should be in single digits. To check the load figure itself, run a
-  temporary low-priority task pinned to core 1 that busy-waits 500 ms out of
-  every 1000 ms: core 1 should read about 50 % above its rest value. (The
-  `stall_*` envs block their task, so they do not load the CPU.)
+- **Bench checks to run on the board.** Compare the Dashboard heap and stack
+  figures with the serial `sup: stack B ... | heap ...` lines. To check CPU
+  load, compare the baseline to a low-priority task pinned to one core that
+  runs for 500 ms out of each second. The loaded core should gain about
+  50 percentage points where that time was previously idle. Repeat on the
+  other core.
 
 ## DS18B20 bring-up (WP2)
 

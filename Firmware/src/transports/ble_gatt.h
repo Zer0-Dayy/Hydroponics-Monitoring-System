@@ -1,20 +1,6 @@
-// GATT server shim over NimBLE-Arduino 2.5.1 (C++), callable from C.
-// Work package WP8 (Stage 5). Architecture §17; FirmwareContract.md v2.
-//
-// The shim is the only code that touches NimBLE. It owns the service map,
-// the one-client rule and the link "session generation". It does no protocol
-// work: received Command bytes go to one callback, and the caller notifies
-// already-framed bytes one chunk at a time.
-//
-// Open link (since 0.11.0): no pairing, no bonding, no passkey. Any client
-// in range can connect, one at a time. Bonds left in NVS by older firmware
-// are deleted at start, so no stale key can break a later connection.
-//
-// Threading: the RX callback runs in the NimBLE host task (core 0). It must
-// only copy the bytes and return (e.g. xStreamBufferSend with zero wait).
-// All other functions may be called from one application task
-// (BleTransport). A channel is notified only once the client has subscribed
-// to it, so a frame never starts before the client listens.
+// C interface to the NimBLE GATT server. One open client at a time.
+// The RX callback runs in the NimBLE host task on core 0. Copy bytes and return without blocking.
+// Other calls belong to BleTransport. Notifications require a subscription.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

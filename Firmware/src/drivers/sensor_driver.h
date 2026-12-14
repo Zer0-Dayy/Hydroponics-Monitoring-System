@@ -1,21 +1,6 @@
-// Common sensor driver contract (Firmware Architecture §5, §14).
-// FROZEN CONTRACT - all seven drivers implement exactly this interface.
-//
-// Rules for every driver:
-//  - Know hardware, report status. No MQTT/BLE/WiFi includes, no task
-//    creation, no power-mode decisions, no relay changes.
-//  - No hidden long delays. start() begins an operation; poll() returns
-//    Pending + the next time it is worth polling again. The single
-//    acquisition worker interleaves sensors using those deadlines.
-//  - Worst-case blocking of every call must be documented and bounded.
-//  - Configuration (bus, pins, address) is passed to the constructor
-//    (<name>DriverConstruct()).
-//
-// C object model: a driver is a struct whose FIRST member is a SensorDriver.
-// SensorDriver holds a pointer to the driver's const operations table (the
-// "vtable"). Callers use the sensorDriver*() functions below on a
-// SensorDriver*, which dispatch through that table; the driver casts the
-// SensorDriver* back to its own type.
+// Each driver starts a measurement without waiting for it. Pending polls return the next deadline.
+// Drivers handle sensor I/O. Acquisition schedules each call.
+// SensorDriver must be the first member of each concrete driver's struct.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

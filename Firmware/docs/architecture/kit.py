@@ -160,7 +160,7 @@ def caption(t):
     return Paragraph(t, S["caption"])
 
 
-# ---------------------------------------------------------------- drawing primitives
+# drawing primitives
 def wrap(text, font, size, width):
     out = []
     for para in text.split("\n"):

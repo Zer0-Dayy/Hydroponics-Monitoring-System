@@ -6,8 +6,7 @@
 #include "device.h"
 #include "deviceFactory.h"
 
-// Owns all active Device instances.
-// Handles dynamic add / remove / update from the server JSON config.
+// Owns the Device instances created from the server configuration.
 class DeviceManager {
 public:
     void addDevice(const std::array<int, 4>& gpios, const String& profileName, const String& device_name);
@@ -17,7 +16,7 @@ public:
     void printDevices();
 
 private:
-    std::map<String, Device*> _devices;  // keyed by device name
+    std::map<String, Device*> _devices;
 };
 
 #endif

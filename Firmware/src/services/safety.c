@@ -21,13 +21,13 @@
 
 _Static_assert(EVENT_JOURNAL_LEN == CFG_ALARM_JOURNAL_LEN, "journal length must match app_config.h");
 
-// ---- Sticky per-rule store (§11): survives a full detail queue -------------
+// Sticky per-rule store (§11): survives a full detail queue
 // Protocol in domain/alarm_sticky.h; every call is under s_stickyMux.
 static portMUX_TYPE s_stickyMux = portMUX_INITIALIZER_UNLOCKED;
 static StickySlot s_sticky[POLICY_RULE_COUNT];
 static volatile uint32_t s_detailOverflow;  // single writer per increment site, read for status only
 
-// ---- Queues and task (all static, §16) --------------------------------------
+// Queues and task (all static, §16)
 static StaticQueue_t s_detailControl;
 static uint8_t s_detailStorage[CFG_ALARM_DETAIL_QUEUE_LEN * sizeof(AlarmEvent)];
 static QueueHandle_t s_detail = NULL;
@@ -40,7 +40,7 @@ static StaticTask_t s_tcb;
 static StackType_t s_stack[3 * 1024];  // cfgTaskSpec(TASK_ID_SAFETY)->stackBytes
 static TaskHandle_t s_task = NULL;
 
-// ---- WP8: command queue and event journal -----------------------------------
+// WP8: command queue and event journal
 typedef struct SafetyRequest {
   SafetyCommand command;
   uint32_t session;              // transport session generation at receive time
@@ -66,7 +66,7 @@ static AlarmEvent s_events[CFG_ALARM_DETAIL_QUEUE_LEN + 2 * POLICY_RULE_COUNT];
 static SafetyStatus s_statusOut;
 
 #ifdef FW_ALARM_LATENCY_TEST
-// ---- Alarm latency test (env:alarm_latency, §19) -----------------------------
+// Alarm latency test (env:alarm_latency, §19)
 // submit -> action: esp_timer us from acquisition's submit to the end of the
 //                   Safety pass that applied the decision (relay written).
 // sample -> action: ms from the sample's intervalEndMs (BME280 read done).

@@ -1,11 +1,7 @@
-"""Log the ESP serial port to a file without the monitor's DTR/RTS reset toggling.
+"""Log the ESP serial port with pyserial.
 
-usage: python tools/serial_log.py PORT OUTFILE SECONDS [--reset]
-
---reset   one controlled EN pulse (RTS) after opening, so exactly one boot is
-          expected; any extra boot in the log is not caused by the monitor.
-Run with PlatformIO's Python (it has pyserial):
-  %USERPROFILE%\\.platformio\\penv\\Scripts\\python.exe tools/serial_log.py COM4 boot.log 60 --reset
+Usage: python tools/serial_log.py PORT OUTFILE SECONDS [--reset]
+With --reset, pulse EN once after opening the port.
 """
 import sys
 import time

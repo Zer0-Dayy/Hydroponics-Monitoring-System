@@ -1,5 +1,3 @@
-// Arduino WiFi implementation of wifi_lan.h. C++ only because the
-// Arduino libraries are; everything it exports is C.
 #ifdef FW_ENABLE_WIFI
 #include "transports/wifi_lan.h"
 

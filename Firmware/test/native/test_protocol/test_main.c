@@ -29,7 +29,7 @@ static ProtocolError parse(const char* json, Command* cmd) {
   return protocolParseCommand((const uint8_t*)json, strlen(json), cmd);
 }
 
-// ------------------------------------------------------------ frames
+// frames
 
 static void test_frame_split_across_packets(void) {
   const uint8_t frame[] = {5, 0, 'h', 'e', 'l', 'l', 'o'};
@@ -80,7 +80,7 @@ static void test_frame_rejects_zero_and_oversize(void) {
   TEST_ASSERT_FALSE(frameWriteHeader(hdr, 0));
 }
 
-// ------------------------------------------------------------ encoders
+// encoders
 
 static Snapshot s_snap;
 
@@ -164,7 +164,7 @@ static void test_results_and_sensor_list(void) {
   TEST_ASSERT_NOT_NULL(strstr(s_out, "\"metrics\":[\"tvoc\",\"co2eq\"]"));
 }
 
-// ------------------------------------------------------------ parser
+// parser
 
 typedef struct BadCase {
   const char* json;
@@ -367,7 +367,7 @@ static void test_parse_keeps_id_for_error_reply(void) {
   TEST_ASSERT_EQUAL_STRING("rule_latched", protocolErrorName(PROTOCOL_ERR_RULE_LATCHED));
 }
 
-// ------------------------------------------------------------ config blob
+// config blob
 
 static const LampControlConfig kLamp = {40.0f, 120.0f, 30000, 30000, 5};
 static const LinearCalibration kPh = {-0.0057f, 22.7f, 0, false};
@@ -519,7 +519,7 @@ static void test_blob_migrates_schema_1(void) {
   TEST_ASSERT_TRUE(sizeof(ConfigBlob) != sizeof(ConfigBlobV1));  // so getBlob() can tell them apart
 }
 
-// ------------------------------------------------------------ calibration fits / capture
+// calibration fits / capture
 
 static void test_calibration_fits(void) {
   LinearCalibration c;
@@ -591,7 +591,7 @@ static void test_capture_from_snapshot(void) {
   TEST_ASSERT_EQUAL(CAPTURE_UNSUPPORTED, calCaptureFromSnapshot(SENSOR_BME280, &snap, 10000, &lim, &x, &age));
 }
 
-// ------------------------------------------------------------ journal
+// journal
 
 static EventJournal s_journal;
 
@@ -635,7 +635,7 @@ static void test_journal_overrun_reports_gap(void) {
   TEST_ASSERT_EQUAL_UINT32(12, out.n);
 }
 
-// ------------------------------------------------------------ backoff
+// backoff
 
 static void test_backoff_doubles_with_bounded_jitter(void) {
   Backoff b;
@@ -655,7 +655,7 @@ static void test_backoff_doubles_with_bounded_jitter(void) {
   TEST_ASSERT_EQUAL_UINT32(1000, b.currentMs);
 }
 
-// ------------------------------------------------------------ safety
+// safety
 
 static const SafetyConfig kSafety = {true, {40.0f, 120.0f, 0, 0, 5}, 3000};
 static const AlarmRule kRules[2] = {

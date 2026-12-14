@@ -1,26 +1,6 @@
-// Safety decision logic, pure C (§12). Work package WP7 (Stage 4).
-// services/safety.c only waits, copies inputs in, calls safetyCoreStep() and
-// writes the relay; every decision is here so it is host-tested with a fake
-// clock.
-//
-// One step = one Safety wake, in the §12 order:
-//   1 power validity      (always valid until WP9)
-//   2 alarm events        TRIP latches (latching rules) / sets active; CLEAR
-//                         releases only non-latching rules
-//   3 freshness           new light result -> lamp_control; light result
-//                         older than lightStaleMs -> lamp forced OFF; stale
-//                         inputs of enabled rules are reported
-//   4 commands            WP8: latch resets, refused when expired or while
-//                         the rule is still active (§12 step 4)
-//   5 output              relay = auto enabled AND lamp ON AND no interlock
-//                         AND every relay-interlock input available
-// Interlock: any enabled rule with action DEENERGIZE on ACTUATOR_RELAY1 that
-// is latched or active, or that tripped in this step's events (so a TRIP
-// followed by a CLEAR in the same batch still de-energises once).
-// Unavailable input (§12): an enabled relay-interlock rule whose input is in
-// staleMask cannot watch the relay, so the relay is held OFF (reason
-// INPUT_MISSING) until its data is fresh again. A rule whose sensor was
-// switched off is not monitored (staleMask), unless it is still latched.
+// Apply power validity, alarm events, freshness and commands before driving the relay.
+// An active, latched or newly tripped relay interlock holds the output off for this pass.
+// An enabled relay interlock with stale input holds it off until fresh data arrives.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

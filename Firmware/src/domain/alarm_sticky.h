@@ -1,18 +1,5 @@
-// Sticky per-rule fallback for the alarm detail queue (§11). Pure C, no
-// locking: services/safety.c wraps every call in its portMUX and does the
-// queue send between stickyBegin() and stickyEnd().
-//
-// Producer (acquisition), per event:
-//   stickyBegin()   record the decision, mark the slot in flight
-//   xQueueSend()    outside the critical section
-//   stickyEnd()     mark the record lost if the send failed, end the flight
-// Consumer (Safety), per pass: drain the queue, then stickyCollect().
-//
-// A slot in flight is left untouched by stickyCollect(): its send result is
-// not known yet, so its flags must survive until stickyEnd(). The producer
-// wakes Safety after stickyEnd(), so the next pass sees the outcome. Without
-// this, a drain between a failed send and the "lost" mark erased the TRIP
-// from both delivery paths.
+// Safety protects each call with its portMUX. Send to the queue between stickyBegin() and stickyEnd().
+// Collect after draining the queue. An in-flight slot stays intact until the send result is known.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

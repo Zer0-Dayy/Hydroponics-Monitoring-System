@@ -16,7 +16,7 @@
 #include "deviceFactory.h"
 #include "deviceManager.h"
 
-// ─── Network configuration ────────────────────────────────────────────────────
+// Network configuration
 const char* ssid        = "LIJO-SMU";
 const char* password    = "3@7984A5B";
 const char* mqtt_server = "192.168.10.102";
@@ -24,15 +24,12 @@ const int   mqtt_port   = 31883;
 const char* mqtt_topic  = "incoming/data";
 const char* esp_name    = "ESP1";
 const char* devices_url = "http://192.168.10.102:30300/configs";
-// ─────────────────────────────────────────────────────────────────────────────
 
 WiFiClient    espClient;
 PubSubClient  client(espClient);
 HTTPClient    http;
 DeviceManager deviceManager;
 
-// Fetches the device list for this ESP from the config server and
-// applies any additions, removals, or updates to the DeviceManager.
 void fetchDevicesAndUpdate(DeviceManager& dm) {
     String url = String(devices_url) + "/" + String(esp_name);
     http.begin(url);
@@ -49,7 +46,6 @@ void fetchDevicesAndUpdate(DeviceManager& dm) {
     http.end();
 }
 
-// Routes incoming MQTT commands to the correct device by parsing the topic.
 // Expected topic format: Command/<device_name>/...
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
     String topicStr   = String(topic);
@@ -108,12 +104,10 @@ void loop() {
     }
     client.loop();
 
-    // Run each device's non-blocking loop
     for (auto const& [name, device] : deviceManager.getDevices()) {
         device->loop();
     }
 
-    // Sync device list from server every 30 seconds
     static unsigned long lastFetch = 0;
     if (millis() - lastFetch >= 30000) {
         fetchDevicesAndUpdate(deviceManager);

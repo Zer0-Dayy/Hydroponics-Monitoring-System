@@ -1,9 +1,4 @@
-// State / Telemetry / event frames for the BLE link (WP8).
-// FirmwareContract.md v2. The app keeps one row per (node, boot, metric, seq).
-//
-// Each calling task passes its own scratch (no shared buffers, no locks);
-// every input is a zero-wait peek (snapshot, SafetyStatus, applied config,
-// Wi-Fi status). Encoders write the JSON payload only (no length header).
+// Caller-owned scratch. Encode the JSON payload from nonblocking snapshot peeks.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

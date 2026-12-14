@@ -1,6 +1,4 @@
-// Alarm rules and events (§10). Pure C.
-// Work package WP7 (Stage 4). Thresholds are NOT commissioned: the 40/50 degC
-// values in the original request are examples only (§1).
+// Alarm thresholds are examples until commissioned.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

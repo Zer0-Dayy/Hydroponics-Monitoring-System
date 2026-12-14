@@ -1,11 +1,4 @@
-// Alarm event journal with independent reader cursors (§11, RTOS §14.1).
-// Pure C, no locking: services/safety.c wraps writes and reads in a portMUX.
-// Work package WP8 (Stage 5).
-//
-// Safety appends; BLE and LAN each keep their own cursor, so one slow or
-// disconnected link never holds events back from the other. When a reader
-// falls more than EVENT_JOURNAL_LEN events behind, the oldest details are
-// lost and the next read reports a gap (drop oldest, with gap indication).
+// Safety locks journal access. Each reader has its own cursor and sees a gap if it overruns the ring.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

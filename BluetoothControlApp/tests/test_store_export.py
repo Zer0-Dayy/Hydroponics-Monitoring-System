@@ -106,7 +106,7 @@ def test_fault_after_ok_is_a_new_row_when_seq_advances(tmp_path):
 
 def test_old_values_age_into_stale_locally():
     assert live_health("air_temperature", "OK", 2.0) == "OK"
-    assert live_health("air_temperature", "OK", 600.0) == "STALE"  # ten minutes old: not "Live"
+    assert live_health("air_temperature", "OK", 600.0) == "STALE"
     assert live_health("ph", "UNCALIBRATED", stale_after_s("ph") + 0.1) == "STALE"
     assert live_health("ph", "FAULT", 600.0) == "FAULT"
     assert stale_after_s("air_temperature") < stale_after_s("tds")

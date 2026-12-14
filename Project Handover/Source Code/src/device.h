@@ -6,8 +6,6 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
 
-// Abstract base class for all devices (sensors and actuators).
-// Every device type must implement at minimum: setup(), loop(), getName(), getGpios().
 class Device {
 public:
     virtual ~Device() {}

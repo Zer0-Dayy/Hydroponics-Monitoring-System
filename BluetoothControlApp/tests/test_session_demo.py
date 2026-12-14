@@ -43,7 +43,7 @@ def test_ble_connect_records_and_commands(tmp_path):
         s = await connected_session(tmp_path)
         assert s.active_link == "ble" and s.can_command
         await wait_for(lambda: s.recorded > 0)
-        assert set(s.calibration) == {"ph", "tds", "light"}  # fetched on connect
+        assert set(s.calibration) == {"ph", "tds", "light"}
         await s.set_sensor_enabled("tds", False)
         await wait_for(lambda: "tds" not in s.enabled)
         await s.close()
@@ -128,8 +128,6 @@ def test_ble_lost_then_reconnects(tmp_path):
 
 
 def test_link_lost_during_reconnect_handshake_is_retried(tmp_path, monkeypatch):
-    """A loss inside the reconnect's first get_sensors must not end the retries
-    (the old code announced "Bluetooth reconnected." and stayed offline)."""
     from DemoController import DemoLink
 
     async def scenario():
@@ -148,7 +146,7 @@ def test_link_lost_during_reconnect_handshake_is_retried(tmp_path, monkeypatch):
         notices = []
         s.notify = notices.append
         s.ble.drop("Bluetooth connection lost")
-        await wait_for(lambda: not armed["once"])  # the handshake loss happened
+        await wait_for(lambda: not armed["once"])
         await wait_for(lambda: s.ble.connected and not s.ble_reconnecting)
         assert notices.count("Bluetooth reconnected.") == 1
         await s.close()

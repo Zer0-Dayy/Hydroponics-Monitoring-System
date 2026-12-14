@@ -1,4 +1,4 @@
-// 5 V rail validity + epoch (§12). Work package WP9 (Stage 6).
+// 5 V rail validity + epoch (§12)
 // The ISR invalidates and bumps the epoch on every sense edge; only
 // PowerCoordinator may restore validity. Copies are taken in a short
 // portMUX critical section so both cores see a coherent {valid, epoch}.

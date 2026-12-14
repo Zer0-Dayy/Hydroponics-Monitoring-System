@@ -14,14 +14,12 @@ void UltraSonicSensor::loop() {
     if (millis() - _lastUpdateMillis < 5000) return;
     _lastUpdateMillis = millis();
 
-    // Trigger pulse
     digitalWrite(_trigPin, LOW);
     delayMicroseconds(2);
     digitalWrite(_trigPin, HIGH);
     delayMicroseconds(10);
     digitalWrite(_trigPin, LOW);
 
-    // Measure echo duration and convert to distance
     float duration = pulseIn(_echoPin, HIGH);
     _distance = duration * SOUND_SPEED_CM_US / 2.0f;
 

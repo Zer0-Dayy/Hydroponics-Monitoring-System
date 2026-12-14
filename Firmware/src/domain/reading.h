@@ -1,6 +1,4 @@
-// Reading contract and latest-snapshot record (Firmware Architecture §8).
-// FROZEN CONTRACT - every driver, service and transport depends on it.
-// Domain layer: pure C, no Arduino/FreeRTOS includes.
+// Shared reading and snapshot schema. Architecture §8.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
