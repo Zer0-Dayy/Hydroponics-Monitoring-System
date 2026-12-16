@@ -1,23 +1,29 @@
-# Hydroponics Control Desktop App
+# Verdyra desktop app
 
-Hydroponics Control is a Windows and Linux desktop app for the ESP32-S3
-hydroponics controller. Use it to read live measurements, calibrate probes,
-review controller health, and export readings from local history.
+Use the desktop app to watch your reservoir, calibrate sensors and save
+readings for later. The window title is **Hydroponics Control** on both
+Windows and Linux.
 
-Choose [demo mode](#walk-through-the-demo) to try these workflows in the
-simulator, or [connect to a controller](#connect-to-a-controller) running
-the [ESP32-S3 firmware](../Firmware/README.md). The desktop interface uses
-Flet, and the live connection uses Bleak and [BLE contract v2](FirmwareContract.md).
+If you're here for the first time, [try the demo](#walk-through-the-demo).
+The simulator runs on your computer, so you can experiment without an
+ESP32-S3, Bluetooth adapter or Wi-Fi network. If you already have a board,
+[connect to the controller](#connect-to-a-controller) after installation.
 
-## Install And Run
+[Install](#install-and-run) · [Calibrate](#calibrate-a-probe) ·
+[Export readings](#review-and-export-history) · [MQTT setup](#publish-readings-to-mqtt) ·
+[Troubleshooting](#troubleshooting)
 
-Use **Python 3.11 or newer**. The first desktop launch may download the Flet
-viewer. For a live controller, use a computer with a BLE adapter. The demo
-works without an adapter.
+## Install and run
+
+You'll need **Python 3.11 or newer**. Start in the [project folder](../README.md#quick-start)
+that contains `BluetoothControlApp` and `Firmware`. Choose the commands for
+your operating system. They create a local Python environment (`.venv`),
+install the app's libraries there and launch the demo. The first launch
+may also download the Flet desktop viewer.
 
 ### Windows
 
-Run in PowerShell from the repository root on Windows 10 or 11.
+Open PowerShell on Windows 10 or 11.
 
 ```powershell
 cd BluetoothControlApp
@@ -28,15 +34,15 @@ py -3 -m venv .venv
 
 ### Linux
 
-Use a desktop session with BlueZ. On Ubuntu 24.04, install the desktop and
-Bluetooth dependencies. [Ubuntu GTK package](https://launchpad.net/ubuntu/noble/%2Bpackage/libgtk-3-0t64)
+Use a graphical desktop session. On Ubuntu 24.04, install the desktop
+libraries and BlueZ, the Bluetooth software used for live connections.
 
 ```sh
 sudo apt install python3-venv bluez libgtk-3-0t64 libgstreamer1.0-0 \
   libgstreamer-plugins-base1.0-0 libsecret-1-0
 ```
 
-Then run from the repository root.
+Then run these commands from the project folder.
 
 ```sh
 cd BluetoothControlApp
@@ -45,143 +51,164 @@ python3 -m venv .venv
 .venv/bin/python Main.py --demo
 ```
 
-Remove `--demo` from the launch command for the live app.
+For future sessions, open a terminal in `BluetoothControlApp` and repeat
+just the last line for your system. Leave off `--demo` to use a real board.
 
-## Walk Through The Demo
+## Walk through the demo
 
-1. Open **Connection**, choose **Scan for controllers**, then choose **Connect**
-   beside **Hydro-ESP1 (demo)**. The app opens **Dashboard**. Wait for telemetry
-   and check the values, their age, the relay status, and the controller
-   hardware panel.
-2. On **Connection**, turn off **External 5 V present** and look at the
-   Dashboard again. The simulator marks pH, TDS, and water distance unpowered
-   while the 3.3 V measurements continue. Restore the switch to see recovery.
-3. Enable **Over-temperature** in the demo controls. On **Dashboard**, check
-   the latched alarm and the relay status. Clear the simulated condition,
-   wait for a fresh reading, then use **Reset**. The simulator also lets you
-   exercise reconnects with **Controller in Bluetooth range**.
-4. Open **Metrics**, select **Hydro-ESP1 (demo)**, and [export a sample](#review-and-export-history).
-   Demo readings are recorded under the simulator's own controller name.
+1. Open **Connection** and select **Scan for controllers**. Click **Connect**
+   next to **Hydro-ESP1 (demo)**. The app takes you to **Dashboard**.
+2. Watch **Water temperature** and **Solution pH** for a few seconds.
+   Measurements arrive about every three seconds. The gas sensor may say
+   **Warming up** for the first 15 seconds.
+3. Go back to **Connection**. Under **Demo controls**, switch off
+   **External 5 V present**. Return to **Dashboard** and wait for the next
+   update. The pH, nutrient strength (TDS) and water distance cards should
+   say **Unpowered**. Water temperature still updates because its sensor
+   uses the [3.3 V supply](../README.md#measurements-and-power).
+4. Restore **External 5 V present** and wait for the readings to return.
+   [Export a CSV](#review-and-export-history) with **Export usable values only**
+   unchecked. Look for `ph` rows with `UNPOWERED` in the `health` column.
+   A blank value means there was no measurement. A pH of zero would mean
+   something very different.
 
-The simulator exercises transitions and alarms that are disabled by default
-in the hardware image. [Firmware power and safety policy](../Firmware/README.md#power-and-safety-policy)
+### Why does the lamp stay off after the temperature drops?
 
-## Connect To A Controller
+Turn on **Over-temperature** in **Demo controls**. Check the alarm and lamp
+on **Dashboard**, then turn the switch back off. Even after the air cools,
+the lamp stays off until you press **Reset** on the dashboard. This is a
+*latched alarm*. It remembers the problem until someone acknowledges it.
 
-1. Power the ESP32-S3 and launch the app without `--demo`. On **Connection**,
-   choose **Scan for controllers** and connect to **Hydro-ESP1**. Firmware
-   0.11.0 and later use an open BLE link. The app clears an older OS bond if one
-   remains from a paired firmware version.
-2. Read **Dashboard** first. Check the power mode and the age and health of
-   each reading. The controller hardware panel polls about every 10 s while
-   Dashboard is open and shows uptime, reset reason, CPU, RAM, and storage.
-3. Open **Sensors** to confirm the fixed sensor list. Enable the devices that
-   are fitted. A controller may refuse a change when an active or latched
-   alarm depends on that sensor. Turning off light keeps automatic lamp
-   control from energizing the relay.
-4. Use **Calibration** for pH, TDS, and light. Check the results on Dashboard
-   before relying on values for operation. [Probe calibration steps](#calibrate-a-probe)
-5. To configure the controller's Wi-Fi station, open **Wi-Fi**, enter the
-   network details, and select **Send to controller**. The SSID accepts up to
-   32 UTF-8 bytes and the password must be 8–63 printable ASCII characters.
-   A successful send confirms storage. Check the reported network status
-   separately to see whether the controller joined.
+You can also toggle **Controller in Bluetooth range** to try a disconnect
+and reconnect. The demo shows full power transitions and an example alarm.
+Both are disabled in the [default board firmware](../Firmware/README.md#power-and-safety-policy).
 
-The controller accepts one BLE client at a time. Use **Disconnect** before
-switching computers. BLE carries the app session and all commissioning
-commands. The open link lets nearby devices read telemetry or send
-commands, and it carries Wi-Fi credentials unencrypted. The app clears
-the password field when you send settings, and the controller stores the
-credentials in flash. [BLE link and Wi-Fi command details](FirmwareContract.md)
+## Connect to a controller
 
-## Publish Readings To MQTT
+The app talks to the ESP32-S3 over Bluetooth Low Energy (BLE). You need a
+BLE adapter and a board running the [full firmware](../Firmware/README.md#bench-bring-up).
+Wi-Fi is optional.
 
-The **Server (MQTT)** controls require firmware 0.12.0 or later. You can try
-them in demo mode without a broker. [Build and flash the firmware](../Firmware/README.md#build-and-test)
+> **Before connecting**, choose a trusted lab environment. Firmware 0.11.0
+> and later uses an open Bluetooth link. Anyone in range can connect, read
+> data or send commands. Wi-Fi passwords travel over this link unencrypted.
 
-On **Wi-Fi**, enter the broker address and select **Save server**. The
-default port is `1883` and the topic prefix is `incoming/data`. Leave the
-device name blank to use the controller's MAC-based ID. Look for **Publishing**
-and a rising message count. **Stop publishing** clears the broker and keeps
-the Wi-Fi settings.
+1. Power the board and start the app without `--demo`. Open **Connection**,
+   select **Scan for controllers** and connect to **Hydro-ESP1**. No passkey
+   is needed. The app clears old pairings left by earlier firmware.
+2. On **Dashboard**, check the power mode, the age of each reading and any
+   status messages. **Controller hardware** updates about every 10 seconds
+   while this page is open. It shows uptime, the last reset reason, CPU
+   load, memory and storage.
+3. Open **Sensors** and enable the modules you have fitted. The board has a
+   fixed list of seven. A sensor that an alarm depends on may be locked
+   until the alarm clears. Disabling the light sensor keeps the lamp off.
+4. [Calibrate pH, TDS and light](#calibrate-a-probe) before using their
+   readings to make decisions about your plants.
 
-The ESP32 publishes usable readings every 10 seconds. Use a trusted network
-because the broker connection has no encryption or login. The desktop app
-continues to record over Bluetooth regardless of broker status.
-[MQTT fields and topics](FirmwareContract.md#mqtt-publishing)
+Only one computer can connect at a time. Choose **Disconnect** before
+another student takes over.
 
-## Calibrate A Probe
+## Calibrate a probe
 
-Start with a current BLE connection, an enabled sensor, and fresh readings.
-pH and TDS require external 5 V. For each reference, enter the measured or
-labelled value and choose **Capture** after the sample settles.
+Calibration matches a sensor's raw reading to a known value. For example,
+a pH probe produces a voltage. By measuring two liquids with known pH
+values, the controller can work out how much the voltage changes for
+each unit of pH.
 
-| Sensor | Reference procedure | What changes |
+Open **Calibration** with the sensor enabled and a fresh reading on
+**Dashboard**. Both pH and total dissolved solids (TDS) need external 5 V.
+Enter the reference value for each point, wait for the reading to settle,
+then select **Capture** beside that point.
+
+| Sensor | How to take the reading | What the controller learns |
 | --- | --- | --- |
-| pH-4502C | Choose two buffers at least 1 pH apart, such as 7.00 and 4.00. Rinse between buffers and let the probe settle for about a minute in each. Capture both points. | The controller fits a line for the probe. |
-| SEN0244 TDS | Place the TDS and DS18B20 probes in a solution of known ppm. Wait for both readings to settle, then capture one point. | The controller fits a correction factor for the estimate compensated to 25 °C. |
-| DFR0026 light | Place a lux meter beside the sensor under the same light. Capture once with the meter's current reading. | Telemetry changes from mV to lux. Lamp thresholds still use the ADC voltage. |
+| pH-4502C | Use two buffer solutions at least 1 pH unit apart, such as 7.00 and 4.00. Rinse the probe between solutions. Allow about a minute in each and capture both points. | How to convert the probe voltage to pH. |
+| SEN0244 TDS | Put the TDS and DS18B20 temperature probes in the same reference solution. Enter its concentration in parts per million (ppm). Capture once both readings settle. | A correction factor for the TDS estimate at 25 °C. |
+| DFR0026 light | Place a lux meter beside the sensor under the same light. Enter the meter reading and capture it once. | How to show light in lux. The lamp still switches based on millivolts. |
 
-Select **Save calibration**. The controller checks the fit, saves it in
-flash, and applies it on the next sample. For a rejected fit, check the
-reference values, sensor power, and settling time before taking new
-captures. **Reset to factory default** restores the firmware's defaults.
-The **Dashboard** bands are indicative. Calibrated readings and physical
-references are the basis for deciding operating limits.
+Select **Save calibration**. The controller checks the result, saves it in
+flash memory and uses it from the next sample. Check the new value against
+your reference. If the controller rejects it, check power, reference values
+and settling time before capturing again. **Reset to factory default**
+removes the saved calibration for that sensor.
 
-## Review And Export History
+The colored bands on **Dashboard** are a guide. Use calibrated readings
+and the requirements of your particular plants to set operating limits.
 
-1. With the desktop app connected, wait for readings to arrive. Recording
-   continues on every page while the BLE session is active.
-2. Open **Metrics**. Pick the controller, select a time range, and choose
-   the metrics to include. **Custom** accepts local times in
-   `YYYY-MM-DD HH:MM` format.
-3. Choose **Download CSV** or **Download JSON**, then pick a destination.
-   Select **Export usable values only** to filter out samples with no
-   numeric value.
+## Review and export history
 
-The controller reports sample age. The app estimates the sample timestamp
-by subtracting that age from the computer's receive time. Telemetry arrives
-roughly every 3 s and is deduplicated by controller, boot, metric, and
-sequence. Exports use UTC and preserve health and units. An unusable
-sample has a blank CSV value or a JSON `null`. JSON also records the
-export filters and available firmware, boot, and configuration metadata.
+The app records readings on every page while connected. Each controller
+has its own history, including **Hydro-ESP1 (demo)**.
 
-Latest, min, max, mean, and trends use the newest usable unit in their
-time window. After light calibration, for example, the view can show lux
-while earlier mV samples remain available in exports. Restrict the time
-range when comparing readings under a specific calibration.
+1. Open **Metrics**. Select your controller, a time range and the measurements
+   you want. **Custom** uses local times in `YYYY-MM-DD HH:MM` format.
+2. Choose **Download CSV** for a spreadsheet or **Download JSON** for a
+   program, then pick a destination. Check **Export usable values only**
+   to skip samples that have no numeric value.
+3. Check the `unit` and `health` columns before calculating averages. After
+   light calibration, a single export can contain older readings in mV and
+   newer readings in lux. Narrow the time range to compare like units.
 
-| System | Default database |
+The charts and summary statistics use the newest usable unit in the chosen
+period. Exports keep both units and use UTC timestamps. The app estimates
+`sample_utc` by subtracting the reported sample age from `received_utc`.
+It counts each combination of controller, boot, metric and sequence number
+once. Missing readings appear as an empty CSV value or JSON `null`. JSON
+also includes the filters and available firmware, boot and configuration details.
+
+| System | Default SQLite database |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\HydroponicsControlApp\Readings.sqlite3` |
 | Linux | `~/.local/share/HydroponicsControlApp/Readings.sqlite3`, or under `$XDG_DATA_HOME` if set |
 
-Close the app before copying the database. Older v1 readings remain in
-the original `Readings` table. The Metrics page uses v2 samples.
+Close the app before copying the database. The Metrics page uses v2 samples.
+If you used version 1, your older data stays in the `Readings` table.
 
-## Package The App
+## Publish readings to MQTT
 
-Run the build script from `BluetoothControlApp/` on the target operating
-system. The scripts install `Requirements-build.txt` and bundle the
-desktop client with PyInstaller.
+Use this optional feature if another program needs readings over Wi-Fi.
+An MQTT broker is a server that forwards messages to programs listening
+on a particular topic. You can practice in demo mode with made-up network
+details and no broker.
 
-| Platform | Build command | Output |
-| --- | --- | --- |
-| Linux | `./build_linux.sh` | `dist/HydroponicsControl` |
-| Windows | `powershell -ExecutionPolicy Bypass -File .\build_windows.ps1` | `dist\HydroponicsControl.exe` |
+**Use a trusted test network.** The controller receives the Wi-Fi password
+over unencrypted BLE. Its MQTT connection also has no encryption or login.
+The **Server (MQTT)** controls require firmware 0.12.0 or later.
 
-Launch the output with `--demo` for a smoke test. Use `./build_linux.sh --install`
-to also install the executable and application-menu launcher for the
-current Linux user. The Linux build uses its own `.venv-linux` environment.
-Build on the oldest Linux distribution you intend to support so the
-executable targets a compatible glibc version.
+1. While connected over Bluetooth, open **Wi-Fi**. Enter the network name
+   (up to 32 UTF-8 bytes) and password (8–63 printable ASCII characters).
+   Select **Send to controller**. The app clears the password field and
+   the controller saves the settings in flash. Wait for **Connected** to
+   confirm that it joined the network.
+2. Under **Server (MQTT)**, enter the broker address. The defaults are
+   port `1883` and topic prefix `incoming/data`. Leave the device name
+   blank for an ID based on the board's MAC address, or enter a name
+   such as `bench_1`. Select **Save server**.
+3. Look for **Publishing** and a rising message count. Every 10 seconds the
+   board sends one message per usable measurement. With the example name,
+   pH readings go to `incoming/data/bench_1/ph`.
+4. Choose **Stop publishing** to remove the broker settings and keep the
+   Wi-Fi settings. The desktop app continues recording over Bluetooth.
 
-## Develop And Test
+See the [message format and topic rules](FirmwareContract.md#mqtt-publishing)
+when you connect another program.
 
-Run these commands from `BluetoothControlApp/` after setting up the virtual
-environment. The browser preview is for UI development. Use the desktop
-window for the native export dialog.
+## Troubleshooting
+
+| What you see | What to try |
+| --- | --- |
+| Scan finds no controller | Check Bluetooth, move closer and disconnect other computers. Confirm that the full firmware is advertising. Run `tools/ble_scan.py` with the app's Python environment to check the adapter. |
+| A pairing or authentication request | Check the firmware version. Use 0.11.0 or later for the open BLE connection. |
+| Repeated reconnects or stale status | Move the devices closer and add `--log link.log` to the launch command to record connection decisions. |
+| External 5 V is lost | Check the supply and power mode before trusting pH, TDS or distance. The [default firmware](../Firmware/README.md#power-and-safety-policy) keeps sampling during an outage. |
+| TDS calibration is blocked | Enable the DS18B20 and wait for a fresh water temperature reading with both probes in the reference solution. |
+
+## Develop and test
+
+Run the commands for your system from `BluetoothControlApp` after installation.
+They install the development tools, run the tests and start a browser preview
+at `http://localhost:8551`. Use the desktop window for the file export dialog.
 
 **Linux**
 
@@ -199,25 +226,33 @@ window for the native export dialog.
 .\.venv\Scripts\python.exe Main.py --demo --web 8551
 ```
 
-Open the preview at `http://localhost:8551`. The test suites cover
-framing, simulated reconnects, power and alarm cases, calibration,
-history deduplication, and exports. A real BLE check needs a live board.
+Tests cover message handling, simulated reconnects, power and alarm changes,
+calibration, duplicate readings and exports. Checking a real Bluetooth link
+requires a board.
 
-| Code | Responsibility |
+| To see how the app works | Open |
 | --- | --- |
-| [Main.py](Main.py) and page modules | Navigation, dashboard, and commissioning workflows |
-| [Session.py](Session.py), [BleLink.py](BleLink.py), and [OsBond.py](OsBond.py) | Connection, notifications, reconnect, commands, and stale OS bond cleanup |
-| [Protocol.py](Protocol.py) and [Catalog.py](Catalog.py) | Framing, validation, and sensor and metric definitions |
-| [Store.py](Store.py) and [Export.py](Export.py) | SQLite history and CSV/JSON export |
-| [DemoController.py](DemoController.py) | In-process v2 simulator |
-| [assets/](assets/) and [make_icon.py](tools/make_icon.py) | App artwork and icon regeneration with Pillow |
+| Follow a simulated reading | [DemoController.py](DemoController.py) and [Session.py](Session.py) |
+| Find the dashboard and navigation | [DashboardPage.py](DashboardPage.py) and [Main.py](Main.py) (Flet) |
+| Trace a live Bluetooth connection | [BleLink.py](BleLink.py) (Bleak) and [OsBond.py](OsBond.py) |
+| Decode the controller's messages | [BLE contract v2](FirmwareContract.md), [Protocol.py](Protocol.py) and [Catalog.py](Catalog.py) |
+| See how the app saves and exports readings | [Store.py](Store.py) and [Export.py](Export.py) |
+| Regenerate the app icons with Pillow | [assets](assets/) and [make_icon.py](tools/make_icon.py) |
 
-## Troubleshooting
+## Package the app
 
-| What you see | What to check |
-| --- | --- |
-| Scan returns no controller | Check that Bluetooth is enabled, the firmware is advertising, and another computer has released the BLE connection. Run `tools/ble_scan.py` with the app's Python environment to see whether the adapter discovers other devices. |
-| The OS asks for pairing, or the controller asks for an authenticated link | Check the flashed firmware version and use firmware 0.11.0 or later. |
-| The app reconnects or State becomes stale | Bring the two devices closer together. The launch option `--log link.log` captures the link and reconnect decisions. |
-| External 5 V is lost | Check the controller's power mode and supply before using pH, TDS, or distance readings. The default firmware reports the loss while leaving acquisition enabled. [Firmware power policy](../Firmware/README.md#power-and-safety-policy) |
-| TDS calibration is blocked | Check that the DS18B20 is enabled and supplying fresh water temperature, then capture in the reference solution again. |
+To share a standalone build, run the script for the target operating system
+from `BluetoothControlApp`. It installs `Requirements-build.txt` and bundles
+the app with PyInstaller.
+
+| Platform | Build command | Output |
+| --- | --- | --- |
+| Linux | `./build_linux.sh` | `dist/HydroponicsControl` |
+| Windows | `powershell -ExecutionPolicy Bypass -File .\build_windows.ps1` | `dist\HydroponicsControl.exe` |
+
+Start the executable with `--demo` to check it. The Linux script uses
+`.venv-linux`. Run `./build_linux.sh --install` to add the executable and
+a menu launcher for your account. Build on the oldest Linux distribution
+you plan to support for compatibility with its version of glibc.
+
+[Back to Verdyra](../README.md)

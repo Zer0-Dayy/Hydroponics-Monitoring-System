@@ -1,33 +1,41 @@
-# 3D Models
+# Verdyra 3D models
 
-The 17 STL files cover the controller PCB enclosure and the separate sensor
-housing. The assembly guides list the parts and explain how to prepare and
-dry-fit them.
+Verdyra has two separate cases. One holds the controller board. The other
+holds the sensor electronics and gives each probe a place to sit. The
+17 STL files in this folder describe the shapes of the individual parts.
 
-| Assembly | Contents |
-| --- | --- |
-| [PCB Cover](PCB%20Cover/README.md) | Lower shell with board supports and mounting feet, plus an upper shell with access openings. |
-| [Sensor Holder](Sensor%20Holder/README.md) | Case body and lid, four pairs of cable plates, four sensor mounts, and a pH calibration plug. |
+| If you're building… | Open this guide | Parts |
+| --- | --- | --- |
+| The controller enclosure | [PCB cover](PCB%20Cover/README.md) | 2 shells |
+| The sensor housing | [Sensor holder](Sensor%20Holder/README.md) | Body, lid, 8 cable plates, 4 mounts and a calibration plug |
 
-## Enclosure Previews
+## Enclosure previews
 
-![CAD render of both controller enclosure shells](../Documentation/Images/PCB%20Cover%20CAD.png)
+The lower shell supports the controller board. The openings in the upper
+cover let you reach the buttons and connectors.
 
-*Controller enclosure with the lower shell and upper cover.*
+![Controller enclosure with the lower shell and upper cover separated](../Documentation/Images/PCB%20Cover%20CAD.png)
 
-![CAD render of the sensor case body, lid, inserts, and probe mounts](../Documentation/Images/Sensor%20Holder%20CAD.png)
+On the sensor housing, the small plates fit around the cables. Each
+opening takes a matching upper and lower piece.
 
-*Sensor housing with the lid, cable plates, and probe mounts.*
+![Sensor housing with the lid set aside, cable plates fitted and probe mounts in place](../Documentation/Images/Sensor%20Holder%20CAD.png)
 
-## Printing And Fit
+## Printing and fit
 
-Import the STL files at 100% scale in millimetres. To inspect an assembly,
-load its parts together and retain the original coordinates. For printing,
-place and orient each part on the build plate in the slicer. Check the
-bounding box, support needs, and layer preview for each part.
+1. **Check the scale.** Import the STLs in millimetres at 100% scale.
+   Compare the dimensions in the relevant guide with the sizes in your
+   slicer, the program that turns a model into printable layers.
+2. **See how the pieces fit.** For a digital preview, load the parts of one
+   assembly together and keep their original coordinates.
+3. **Prepare the print.** Place and orient each part separately on the
+   build plate. Preview the layers around openings, clips and overhangs
+   to decide where supports are needed. Read the
+   [sensor body mesh check](Sensor%20Holder/README.md#mesh-check) before
+   printing that part.
+4. **Try a dry fit.** Put the printed pieces and unpowered electronics
+   together before fastening anything. Make sure the lids close and the
+   cables have room to bend without getting pinched.
 
-Review the sensor body's inner corners in the slicer and follow the
-[sensor case mesh check](Sensor%20Holder/README.md#mesh-check). Dry-fit the
-printed parts and electronics before assembly.
-
-[PCB design and port map](../PCB%20Design/README.md#connections-and-power)
+[Find the board connectors](../PCB%20Design/README.md#connections-and-power) ·
+[Back to Verdyra](../README.md)
