@@ -1,69 +1,93 @@
-# PCB Design
+# Verdyra controller board
 
-Revision **2.0** of the ESP32-S3 controller board. Open the
-[KiCad project](Hardware/PCB%20Design.kicad_pro) in KiCad 10 with the standard
-KiCad libraries installed. Start a design review with the
-[schematic](Documentation/Schematic.pdf) and
-[port and LED map](Documentation/Port%20And%20LED%20Map.pdf).
+This is **revision 2.0** of Verdyra's printed circuit board (PCB). The two
+USB-C sockets look alike, so start by finding **J1 for data** and **J3 for
+external 5 V**. The small labels such as J1 let you match each connector
+on the board to the same part in the drawings.
 
-## Board Views
+Open the [port and LED map](Documentation/Port%20And%20LED%20Map.pdf) to
+find a connector and check its pin order. Open the
+[schematic](Documentation/Schematic.pdf) to follow the electrical connections.
+You can read both PDFs without installing KiCad.
 
-![Component-side PCB drawing with Rev 2.0 silkscreen and connector locations](../Documentation/Images/PCB%20Component%20Side.png)
+## Connections and power
 
-*Component-side drawing exported from the Rev 2.0 KiCad release.*
+Disconnect power before wiring. Check each pin against the port map,
+including the power and ground pins. Leave the grow lamp disconnected
+while you [test the controller for the first time](../Firmware/README.md#bench-bring-up).
 
-![Rear markings drawing with the I-ACT mark and terminal labels](../Documentation/Images/PCB%20Rear%20Markings.png)
+| Label | Connection | What to check |
+| --- | --- | --- |
+| J1 | USB-C data | Use a data cable to upload firmware from your computer. |
+| J3 | USB-C power | Connect the external 5 V supply here. |
+| J6 | 3S battery input | Check polarity against the schematic before connecting a battery. |
+| J13 | Relay interface | The relay needs external 5 V. |
+| J15, J16 | Backup connections | J15 carries USB data. J16 accepts external 5 V. |
+| J17 | UART0 | Serial recovery and [adapter testing](../Firmware/README.md#bring-up-and-acceptance-images). |
+| J18 | Normal power | Check the shunt (jumper) position in the port map and schematic before switching to a service setup. |
 
-*Rear markings exported from the Rev 2.0 KiCad release.*
+### Where does each sensor go?
 
-## Connections And Power
+| Connector | Module | Measurement | Supply |
+| --- | --- | --- | --- |
+| J2 | BME280 | Air temperature, humidity and pressure | 3.3 V |
+| J4 | DS18B20 | Water temperature | 3.3 V |
+| J5 | SEN0244 | Total dissolved solids (TDS) | External 5 V |
+| J7 | HC-SR04 | Distance to the water surface | External 5 V |
+| J8 | DFR0026 | Light level | 3.3 V |
+| J11 | SGP30 | Volatile organic compounds and estimated CO₂ equivalent | 3.3 V |
+| J14 | pH-4502C | Solution pH | External 5 V |
 
-Use the port map for connector pin order, shunt positions, and LED
-identification before wiring the board.
+If water temperature still updates after a power cut but pH disappears,
+compare J4 and J14. The backup battery is designed to keep the controller
+and the 3.3 V sensors running. The pH board needs the external supply.
+Check the [firmware's power settings](../Firmware/README.md#power-and-safety-policy)
+before interpreting readings during an outage.
 
-| Reference | Function |
+## Board views
+
+Find J2 on the component side, then use the rear labels and the port map
+to identify the BME280 pins. When you turn the board over, the pin order
+looks reversed.
+
+![Component side showing the ESP32-S3 module, USB-C sockets and sensor connectors](../Documentation/Images/PCB%20Component%20Side.png)
+
+![Rear markings with the I-ACT mark and connector pin labels](../Documentation/Images/PCB%20Rear%20Markings.png)
+
+Before closing the [PCB cover](../3D%20Models/PCB%20Cover/README.md#dry-fit),
+check the fit with the USB-C plugs and sensor cables you plan to use.
+
+## Release files
+
+To edit the board, open the [project](Hardware/PCB%20Design.kicad_pro)
+in KiCad 10 with the standard KiCad libraries installed.
+
+| Folder | When to use it |
 | --- | --- |
-| J1 | USB-C data for normal firmware upload. |
-| J3 | USB-C external 5 V input. |
-| J2, J4, J8, J11 | BME280, DS18B20, DFR0026, and SGP30 on retained 3.3 V. |
-| J5, J7, J14 | SEN0244 TDS, HC-SR04 distance, and pH-4502C on external 5 V. |
-| J6 | 3S battery input. Check polarity against the schematic. |
-| J13 | External 5 V relay interface. |
-| J15, J16 | Backup USB data and external 5 V connections, respectively. |
-| J17 | UART0 recovery header. |
-| J18 | Normal-power shunt. See the port map and schematic for the service configuration. |
+| [Hardware](Hardware/) | Edit the schematic or board layout and find the project's symbols and footprints. |
+| [Documentation](Documentation/) | Review the schematic, ports, LEDs, copper layers and board markings as PDFs. |
+| [BOM](BOM/) | Use the bill of materials (BOM) to count parts or look up a specific component. Placement files give coordinates in millimetres for 61 top-side surface-mount parts and all 88 board footprints. |
+| [Fabrication](Fabrication/) | Find the nine Gerber layers and job file, plated and non-plated Excellon drill files and IPC-D-356 test netlist. |
+| [Validation](Validation/) | Review design checks, drill maps and file hashes for this release. |
 
-The board is designed to maintain the controller and retained 3.3 V sensors
-from backup power. Follow the [firmware bench bring-up](../Firmware/README.md#bench-bring-up)
-for the first flash and the [power policy](../Firmware/README.md#power-and-safety-policy)
-for the shipped behavior. Use the [PCB Cover guide](../3D%20Models/PCB%20Cover/README.md)
-to check board, USB-C plug, and wiring clearance before fitting the case.
+## Revision 2.0 changes
 
-## Release Files
+This revision adds USB-C sockets for data and external power, documents
+UART0 recovery and updates the manufacturing files. Look for **REV 2.0**
+on the front and **I-ACT** on the back to identify the board.
 
-| Folder | Contents |
-| --- | --- |
-| [Hardware](Hardware/) | Editable KiCad project, schematic, routed board, and local symbol and footprint libraries. |
-| [Documentation](Documentation/) | Component-side drawing, schematic, front and back copper, rear markings, and port and LED map. |
-| [BOM](BOM/) | Grouped BOM, per-reference assembly BOM, 61 top-side SMT placements, and coordinates for all 88 footprints. Coordinates are in millimetres. |
-| [Fabrication](Fabrication/) | Nine Gerber layers and job file, plated and non-plated Excellon drills, and IPC-D-356 test netlist. |
-| [Validation](Validation/) | Electrical and board rule-check reports, drill maps, and release file hashes. |
+## KiCad checks
 
-## Revision 2.0 Changes
+The [release record](Validation/Revision%20Checks.json) lists the results
+from **KiCad 10.0.8**. These checks cover the design files. You'll still
+need to check the assembled board electrically before you power it up.
 
-Rev 2.0 uses USB-C receptacles for data and external power. The release
-documents UART0 recovery, adds the I-ACT rear marking and REV 2.0 front
-marking, and includes regenerated documentation and manufacturing outputs.
+| Check | What it checks | Errors | Warnings |
+| --- | --- | ---: | ---: |
+| [Electrical rules (ERC)](Validation/ERC.json) | Connections in the schematic | 0 | 0 |
+| [Design rules (DRC)](Validation/DRC.json) | The routed PCB layout | 0 | 0 |
+| [Schematic-to-board parity](Validation/DRC.json) | Whether the layout matches the schematic | 0 | 0 |
 
-## KiCad Checks
+The board report also lists zero unconnected items.
 
-The release was checked with **KiCad 10.0.8**.
-
-| Check | Errors | Warnings |
-| --- | ---: | ---: |
-| [Schematic ERC](Validation/ERC.json) | 0 | 0 |
-| [Board DRC](Validation/DRC.json) | 0 | 0 |
-| [Schematic-To-Board Parity](Validation/DRC.json) | 0 | 0 |
-
-The board check reports zero unconnected items.
-[Release hashes and counts](Validation/Revision%20Checks.json)
+[Back to Verdyra](../README.md)
